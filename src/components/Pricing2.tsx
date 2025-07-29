@@ -81,7 +81,7 @@ const Pricing2 = ({
 
   // Função para mapear features para o formato com highlight
   const mapFeatures = (features: string[]): PricingFeature[] => {
-    const highlightKeywords = ['ilimitados', 'ilimitadas', '🎁', 'VIP', 'personalizado', 'gratuito', 'completo'];
+    const highlightKeywords = ['ilimitados', 'treinamento'];
     
     return features.map(feature => ({
       text: feature,
@@ -188,9 +188,9 @@ const Pricing2 = ({
               <div className="h-full overflow-y-auto">
                 <ul className="space-y-1.5 pb-2">
                   {features.map((feature, index) => (
-                    <li key={index} className={`flex items-start gap-2 ${feature.highlight ? 'bg-green-50 p-2 rounded-md border border-green-200' : 'py-0.5'}`}>
+                    <li key={index} className={`flex items-start gap-2 ${feature.highlight ? 'text-green-50 py-0.5' : 'py-0.5'}`}>
                       <CircleCheck className={`size-4 mt-0.5 shrink-0 ${feature.highlight ? 'text-green-600' : 'text-primary'}`} />
-                      <span className={`${feature.highlight ? 'font-medium text-green-800' : ''} leading-snug text-sm`}>
+                      <span className={`${feature.highlight ? 'font-medium text-green-800' : ''} leading-snug text-base`}>
                         {feature.text}
                       </span>
                     </li>

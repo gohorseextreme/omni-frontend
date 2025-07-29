@@ -43,18 +43,18 @@ interface Channel {
   name: string;
   type: "WHATSAPP";
   active: boolean;
-  phoneNumbers: MetaPhoneNumber[]; // Array completo dos números da Meta API
+  phoneNumbers: string[]; // Array completo dos números da Meta API
 }
 
 // Interface para a resposta da Meta API
-interface MetaPhoneNumber {
-  verified_name: string;
-  code_verification_status: string;
-  display_phone_number: string;
-  quality_rating: string;
-  platform_type: string;
-  id: string; // ID único do número na Meta API
-}
+// interface MetaPhoneNumber {
+//   verified_name: string;
+//   code_verification_status: string;
+//   display_phone_number: string;
+//   quality_rating: string;
+//   platform_type: string;
+//   id: string; // ID único do número na Meta API
+// }
 
 // interface MetaPhoneNumbersResponse {
 //   data: MetaPhoneNumber[];
@@ -77,7 +77,7 @@ interface ChannelNodeData {
   label: string;
   active: boolean;
   channelId: number; // ID da integração
-  phoneNumbers: MetaPhoneNumber[];
+  phoneNumbers: string[];
   selectedPhone?: string; // Número limpo do telefone selecionado (ex: 5511999999999)
   updateSelectedPhone?: (phoneNumber: string) => void; // Callback para atualizar
 }
@@ -180,23 +180,17 @@ const ChannelNode = ({ data }: { data: ChannelNodeData }) => {
   // Usar diretamente o valor do data, ou o primeiro número limpo como padrão
   const selectedPhone =
     data.selectedPhone ||
-    removeAllNonNumeric(data.phoneNumbers[0]?.display_phone_number || "");
+    removeAllNonNumeric(data.phoneNumbers[0] || "");
 
   // Função para atualizar o nó quando o telefone é alterado
-  const updateNodeData = (selectedPhoneId: string) => {
+  const updateNodeData = (selectedPhone: string) => {
     // Encontrar o telefone selecionado pelo ID para obter o número limpo
     const selectedPhoneData = data.phoneNumbers.find(
-      (phone) => phone.id === selectedPhoneId
+      (phone) => phone === selectedPhone
     );
     const cleanPhoneNumber = selectedPhoneData
-      ? removeAllNonNumeric(selectedPhoneData.display_phone_number)
+      ? removeAllNonNumeric(selectedPhoneData)
       : "";
-
-    console.log(`Telefone selecionado:`, {
-      phoneId: selectedPhoneId,
-      phoneData: selectedPhoneData,
-      cleanNumber: cleanPhoneNumber,
-    });
 
     // Chamar callback se existir
     if (data.updateSelectedPhone) {
@@ -238,15 +232,15 @@ const ChannelNode = ({ data }: { data: ChannelNodeData }) => {
                 value={
                   data.phoneNumbers.find(
                     (phone) =>
-                      removeAllNonNumeric(phone.display_phone_number) ===
+                      removeAllNonNumeric(phone) ===
                       selectedPhone
-                  )?.id || ""
+                  ) || ""
                 }
                 onChange={(e) => updateNodeData(e.target.value)}
               >
                 {data.phoneNumbers.map((phone) => (
-                  <option key={phone.id} value={phone.id}>
-                    {phone.display_phone_number} ({phone.verified_name})
+                  <option key={phone} value={phone}>
+                    {phone} ({phone})
                   </option>
                 ))}
               </select>
@@ -402,7 +396,7 @@ function CreateWorkflowContent() {
   );
 
   // Função para buscar números de telefone da Meta API
-  const fetchWhatsAppNumbers = async (): Promise<MetaPhoneNumber[]> => {
+  const fetchWhatsAppNumbers = async (): Promise<string[]> => {
     try {
       // Fazer chamada para sua API backend que irá chamar a Meta API
       const response = await fetchApi(
@@ -413,7 +407,7 @@ function CreateWorkflowContent() {
         throw new Error("Erro ao buscar números do WhatsApp");
       }
 
-      const data: MetaPhoneNumber[] = await response.json();
+      const data: string[] = await response.json();
       return data || [];
     } catch (error) {
       console.error("Erro ao buscar números do WhatsApp:", error);
@@ -444,19 +438,7 @@ function CreateWorkflowContent() {
       // Buscar números reais do WhatsApp da Meta API
       const phoneNumbers = await fetchWhatsAppNumbers();
       const channels = await fetchChannels();
-      console.log(channels, "channels");
-      console.log(phoneNumbers, "phoneNumbers");
 
-      // Verificar estrutura dos números de telefone
-      phoneNumbers.forEach((phone, index) => {
-        console.log(`Phone ${index}:`, {
-          id: phone.id,
-          display_phone_number: phone.display_phone_number,
-          verified_name: phone.verified_name,
-        });
-      });
-
-      // Mapear os números para os canais (assumindo que todos os números estão disponíveis para todas as integrações)
       setChannels(
         channels.map((channel) => ({
           ...channel,
@@ -465,17 +447,17 @@ function CreateWorkflowContent() {
       );
 
       // Carregar agentes
-      const agentsResponse = await fetchApi("/api/agents");
+      const agentsResponse = await fetchApi("/api/agents?page=1&limit=0");
       if (agentsResponse.ok) {
         const agentsData = await agentsResponse.json();
-        setAgents(agentsData);
+        setAgents(agentsData.agents);
       }
 
       // Carregar membros da equipe
-      const teamsResponse = await fetchApi("/api/teams");
+      const teamsResponse = await fetchApi("/api/teams?page=1&limit=0");
       if (teamsResponse.ok) {
         const teamsData = await teamsResponse.json();
-        const allMembers = teamsData.flatMap(
+        const allMembers = teamsData.teams.flatMap(
           (team: { members: TeamMember[] }) => team.members
         );
         setTeamMembers(allMembers);
@@ -565,9 +547,7 @@ function CreateWorkflowContent() {
   // Adicionar nó de canal (lado esquerdo - origem)
   const addChannelNode = (channel: Channel) => {
     const channelNodes = nodes.filter((n) => n.type === "channel");
-    const defaultPhoneNumber = channel.phoneNumbers[0]
-      ? removeAllNonNumeric(channel.phoneNumbers[0].display_phone_number)
-      : "";
+    const defaultPhoneNumber = channel.phoneNumbers
 
     const newNode: Node = {
       id: `channel-${channel.id}`,
