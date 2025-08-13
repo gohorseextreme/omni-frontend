@@ -114,12 +114,12 @@ const Pricing2 = ({
     if (isPricingPage && handleCreateCheckoutSession) {
       const urls: Record<string, { monthly: string; yearly: string }> = {
         essencial: {
-          monthly: "price_1RWIw8RtDcKQ7vAiNu7UTstJ",
-          yearly: "price_1RWIw8RtDcKQ7vAif0Sc2PX0",
+          monthly: "price_1RvdqsRqvquqXQlpFAAUoJ4h",
+          yearly: "price_1RvdqPRqvquqXQlp1gpxnD7H",
         },
         profissional: {
-          monthly: "price_1RWIxHRtDcKQ7vAineDnyjhp",
-          yearly: "price_1RWIxaRtDcKQ7vAijIPtqVPE",
+          monthly: "price_1RvdpBRqvquqXQlpfZjh6F44",
+          yearly: "price_1RvdmuRqvquqXQlp5pieLWCP",
         },
       };
 
