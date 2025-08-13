@@ -25,7 +25,7 @@ export default function PricingLayout({
           signup: { text: "Teste grátis por 30 dias", url: "/sign-up" }
         }}
       />
-      <div className="pt-24">
+      <div className="pt-14">
         {children}
       </div>
     </div>

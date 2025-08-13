@@ -61,9 +61,9 @@ const Hero7 = ({
 }: Hero7Props) => {
   return (
     <>
-      <section className="min-h-[100vh] flex items-center justify-center bg-gradient-to-b from-white-pure to-white-soft px-4 pb-16 sm:px-6">
+      <section className="min-h-[100vh] pt-14 flex items-center justify-center bg-gradient-to-b from-white-pure to-white-soft px-4 pb-16 sm:px-6">
         {/* <div className="container relative z-10 px-4"> */}
-          <div className="text-center max-w-5xl mt-16 sm:mt-20 md:mt-24">
+          <div className="text-center max-w-7xl mt-16 sm:mt-20 md:mt-24">
             {/* Main heading - ATENÇÃO */}
             <h1 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6 sm:mb-8 bg-gradient-to-r from-foreground via-foreground to-muted-foreground bg-clip-text text-transparent leading-tight px-2 sm:px-0">
               {heading}

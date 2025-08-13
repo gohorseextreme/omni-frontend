@@ -31,7 +31,7 @@ const Cta11 = ({
   },
 }: Cta11Props) => {
   return (
-    <section className="pt-20 sm:pt-24 md:pt-32 flex justify-center items-center px-4 sm:px-6">
+    <section className="py-20 sm:pt-24 md:pt-32 flex justify-center items-center px-4 sm:px-6">
       <div className="container">
         <div
           className="relative flex flex-col items-center rounded-3xl p-6 sm:p-8 md:p-12 lg:p-20 text-center overflow-hidden"

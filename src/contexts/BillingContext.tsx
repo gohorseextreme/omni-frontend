@@ -48,16 +48,31 @@ interface Plan {
   roi?: string;
 }
 
-interface Subscription {
+export type SubscriptionPlanType =
+  | "FREE"
+  | "ESSENTIALS"
+  | "PROFESSIONAL"
+  | "ENTERPRISE";
+
+export type UsageTrackingFeatures = "TICKETS" | "AGENTS" | "INTEGRATIONS";
+
+interface UsageTracking {
+  companyId: number;
+  createdAt: string;
+  currentUsage: number;
+  feature: UsageTrackingFeatures;
+  id: number;
+  isUnlimited: boolean | null;
+  subscriptionId: number;
+  usageLimit: number;
+}
+
+export interface Subscription {
   id: string;
-  status: string;
-  current_period_start: string;
-  current_period_end: string;
-  plan: {
-    id: string;
-    name: string;
-    amount: number;
-  };
+  planType: SubscriptionPlanType;
+  trialEnd: string;
+  trialStart: string;
+  usageTrackings: UsageTracking[];
 }
 
 interface BillingContextType {
@@ -78,6 +93,8 @@ interface BillingContextType {
   canCreateChannel: boolean;
   canCreateAIAgent: boolean;
   canProcessAttendance: boolean;
+  isOpenBanner: boolean;
+  setIsOpenBanner: (value: boolean) => void;
 }
 
 const BillingContext = createContext<BillingContextType | undefined>(undefined);
@@ -157,8 +174,8 @@ const PLANS: Plan[] = [
       "Canais ilimitados",
       "Agentes de IA ilimitados",
       "Atendimentos ilimitados",
-      "Relatórios de performance",
       "Treinamento de equipe",
+      "Relatórios de performance",
       "Suporte 24/7",
     ],
     limits: {
@@ -174,6 +191,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isOpenBanner, setIsOpenBanner] = useState(true);
   const { isAuthenticated } = useAuth();
 
   const fetchUsageStats = useCallback(async () => {
@@ -201,13 +219,27 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     if (!isAuthenticated) {
       return;
     }
-
+    const currentPath = window.location.pathname;
     try {
-      const response = await fetchApi("/api/billing/subscription");
+      const response = await fetchApi("/api/subscription");
+
+      if (response.status === 404 && currentPath.startsWith("/dashboard")) {
+        window.location.href = "/pricing";
+        return;
+      }
+
       if (!response.ok) {
         throw new Error("Erro ao carregar dados da assinatura");
       }
       const data = await response.json();
+
+      if (
+        (!data || data.status === "INACTIVE") &&
+        currentPath.startsWith("/dashboard")
+      ) {
+        window.location.href = "/pricing";
+      }
+
       setSubscription(data);
       setError(null);
     } catch (err) {
@@ -333,6 +365,8 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
         canCreateChannel,
         canCreateAIAgent,
         canProcessAttendance,
+        isOpenBanner,
+        setIsOpenBanner,
       }}
     >
       {children}

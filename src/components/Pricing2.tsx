@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowRight, CircleCheck, TrendingUp, Clock, Users, Star, Shield } from "lucide-react";
+import {
+  ArrowRight,
+  CircleCheck,
+  TrendingUp,
+  Clock,
+  Star,
+  Shield,
+} from "lucide-react";
 import { useState, useEffect } from "react";
 import { useBilling } from "@/contexts/BillingContext";
 
@@ -43,96 +50,107 @@ interface PlanData {
 interface Pricing2Props {
   heading?: string;
   description?: string;
+  isPricingPage?: boolean;
+  handleCreateCheckoutSession?: (
+    planType: string
+  ) => Promise<string | undefined>;
 }
 
 const Pricing2 = ({
   heading = "Conheça nossos planos",
   description = "Escolha o plano que melhor se encaixa nas suas necessidades",
+  isPricingPage = false,
+  handleCreateCheckoutSession,
 }: Pricing2Props) => {
   const [isYearly, setIsYearly] = useState(true);
-  const [isAnimating, setIsAnimating] = useState(false);
   const { plans } = useBilling();
-  
-  // Estado para controlar se estamos em um dispositivo móvel
   const [isMobile, setIsMobile] = useState(false);
-  
+
   useEffect(() => {
-    // Verificar o tamanho da tela quando o componente montar
     const checkIfMobile = () => {
       setIsMobile(window.innerWidth < 768); // 768px é o breakpoint 'md' no Tailwind
     };
-    
-    // Verificar tamanho inicial
     checkIfMobile();
-    
-    // Adicionar listener para redimensionamento
-    window.addEventListener('resize', checkIfMobile);
-    
+    window.addEventListener("resize", checkIfMobile);
+
     // Limpar listener ao desmontar
-    return () => window.removeEventListener('resize', checkIfMobile);
+    return () => window.removeEventListener("resize", checkIfMobile);
   }, []);
 
-  // Função para lidar com a mudança do switch
   const handleSwitchChange = () => {
-    setIsAnimating(true);
     setIsYearly(!isYearly);
-    setTimeout(() => setIsAnimating(false), 300);
   };
 
-  // Função para mapear features para o formato com highlight
   const mapFeatures = (features: string[]): PricingFeature[] => {
-    const highlightKeywords = ['ilimitados', 'treinamento'];
-    
-    return features.map(feature => ({
+    const highlightKeywords = ["ilimitados", "treinamento"];
+
+    return features.map((feature) => ({
       text: feature,
-      highlight: highlightKeywords.some(keyword => feature.toLowerCase().includes(keyword.toLowerCase()))
+      highlight: highlightKeywords.some((keyword) =>
+        feature.toLowerCase().includes(keyword.toLowerCase())
+      ),
     }));
   };
 
-  // Função para gerar URL do plano
-  const getPlanUrl = (plan: PlanData, isYearly: boolean): string => {
-    if (plan.id === 'empresarial') {
-      return "https://wa.me/5511914403625"; // Formulário para plano customizado
-    }
-    
-    // Para planos essencial e profissional, usar URLs hardcoded por enquanto
-    const urls: Record<string, { monthly: string; yearly: string }> = {
-      essencial: {
-        // monthly: "https://buy.stripe.com/00gbJL6mD4jz63K7st",
-        monthly: "/sign-up?plan=essencial&billing=monthly",
-        yearly: "/sign-up?plan=essencial&billing=yearly",
-        // yearly: "https://buy.stripe.com/3cseVXcL1g2h3VCbII"
-      },
-      profissional: {
-        monthly: "/sign-up?plan=profissional&billing=monthly",
-        yearly: "/sign-up?plan=profissional&billing=yearly",
-        // monthly: "https://buy.stripe.com/9AQdRTcL14jz9fW7sv",
-        // yearly: "https://buy.stripe.com/eVa01326naHX3VC5km"
-      }
-    };
-    
+  const getStaticUrl = (plan: PlanData) => {
+    const urls: Record<string, { monthlyTrial: string; yearlyTrial: string }> =
+      {
+        essencial: {
+          monthlyTrial: "/sign-up?plan=essencial&billing=monthly",
+          yearlyTrial: "/sign-up?plan=essencial&billing=yearly",
+        },
+        profissional: {
+          monthlyTrial: "/sign-up?plan=profissional&billing=monthly",
+          yearlyTrial: "/sign-up?plan=profissional&billing=yearly",
+        },
+      };
+    if (plan.id === "empresarial") return "https://wa.me/5511914403625";
     const planUrls = urls[plan.id];
-    if (!planUrls) return "";
-    
-    return isYearly ? planUrls.yearly : planUrls.monthly;
+    if (!planUrls) return "#";
+    return isYearly ? planUrls.yearlyTrial : planUrls.monthlyTrial;
   };
 
-  // Função para gerar texto do botão
+  const handleButtonClick = async (plan: PlanData) => {
+    if (isPricingPage && handleCreateCheckoutSession) {
+      const urls: Record<string, { monthly: string; yearly: string }> = {
+        essencial: {
+          monthly: "price_1RWIw8RtDcKQ7vAiNu7UTstJ",
+          yearly: "price_1RWIw8RtDcKQ7vAif0Sc2PX0",
+        },
+        profissional: {
+          monthly: "price_1RWIxHRtDcKQ7vAineDnyjhp",
+          yearly: "price_1RWIxaRtDcKQ7vAijIPtqVPE",
+        },
+      };
+
+      const planUrls = urls[plan.id];
+      if (!planUrls) return;
+
+      const planType = isYearly ? planUrls.yearly : planUrls.monthly;
+      const url = await handleCreateCheckoutSession(planType);
+      if (url) {
+        window.open(url, "_blank");
+      }
+    } else {
+      window.open(getStaticUrl(plan), "_blank");
+    }
+  };
+
   const getButtonText = (plan: PlanData): string => {
-    if (plan.id === 'empresarial') {
+    if (plan.id === "empresarial") {
       return "Falar com Especialista";
+    } else if (plan.id !== "empresarial" && isPricingPage) {
+      return "Assinar agora";
     }
     return "Começar Teste de 30 Dias";
   };
-  
-  // Renderizar o conteúdo do card
+
   const renderPlanCard = (plan: PlanData) => {
     const features = mapFeatures(plan.features);
     const currentPrice = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
-    const displayPrice = plan.id === 'empresarial' 
-      ? `A combinar` 
-      : `R$${currentPrice}`;
-    
+    const displayPrice =
+      plan.id === "empresarial" ? `A combinar` : `R$${currentPrice}`;
+
     if (plan.popular) {
       return (
         <div
@@ -141,34 +159,42 @@ const Pricing2 = ({
         >
           <Card className="flex w-80 h-full flex-col justify-between text-left bg-white-pure rounded-xl elevated-2">
             <CardHeader className="pt-5 pb-3 px-5 flex-shrink-0">
-              <CardTitle>
+              <CardTitle className="">
                 <p>{plan.name}</p>
               </CardTitle>
               <p className="text-sm text-muted-foreground leading-snug mb-3">
                 {plan.description}
               </p>
-              
+
               {/* Preço com animação */}
               <div className="space-y-2 mb-3">
                 <div className="flex items-baseline gap-2">
-                  <span className={`${plan.id === 'empresarial' ? 'text-2xl' : 'text-4xl'} font-bold text-transparent bg-gradient-to-r from-[#E97939] to-[#8A39DB] bg-clip-text transition-all duration-300 ${isAnimating ? 'scale-110 opacity-60' : 'scale-100 opacity-100'}`}>
+                  <span
+                    className={`${
+                      plan.id === "empresarial" ? "text-4xl" : "text-4xl"
+                    } font-bold text-transparent bg-gradient-to-r from-[#E97939] to-[#8A39DB] bg-clip-text`}
+                  >
                     {displayPrice}
                   </span>
-                  {plan.id !== 'empresarial' && (
+                  {plan.id !== "empresarial" && (
                     <span className="text-sm text-muted-foreground">/mês</span>
                   )}
                 </div>
 
                 {/* Economia anual */}
                 <div className="flex items-center min-h-[20px]">
-                  {isYearly && plan.savings && plan.id !== 'empresarial' ? (
+                  {isYearly && plan.savings && plan.id !== "empresarial" ? (
                     <div className="inline-flex items-center gap-2 bg-green-50 border border-green-200 rounded-full px-2 py-1">
                       <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
-                      <span className="text-xs font-medium text-green-800">{plan.savings}</span>
+                      <span className="text-xs font-medium text-green-800">
+                        {plan.savings}
+                      </span>
                     </div>
                   ) : (
                     <div className="text-xs text-muted-foreground opacity-60">
-                      {plan.id === 'empresarial' ? 'Plano personalizado' : 'Cobrança mensal'}
+                      {plan.id === "empresarial"
+                        ? "Plano personalizado"
+                        : "Cobrança mensal"}
                     </div>
                   )}
                 </div>
@@ -177,20 +203,35 @@ const Pricing2 = ({
                 {plan.roi && (
                   <div className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-full px-2 py-1">
                     <TrendingUp className="w-3 h-3 text-blue-600" />
-                    <span className="text-xs font-medium text-blue-800">{plan.roi}</span>
+                    <span className="text-xs font-medium text-blue-800">
+                      {plan.roi}
+                    </span>
                   </div>
                 )}
               </div>
             </CardHeader>
-            
+
             <CardContent className="flex-1 px-5 py-0 overflow-hidden">
               <Separator className="mb-3" />
               <div className="h-full overflow-y-auto">
                 <ul className="space-y-1.5 pb-2">
                   {features.map((feature, index) => (
-                    <li key={index} className={`flex items-start gap-2 ${feature.highlight ? 'text-green-50 py-0.5' : 'py-0.5'}`}>
-                      <CircleCheck className={`size-4 mt-0.5 shrink-0 ${feature.highlight ? 'text-green-600' : 'text-primary'}`} />
-                      <span className={`${feature.highlight ? 'font-medium text-green-800' : ''} leading-snug text-base`}>
+                    <li
+                      key={index}
+                      className={`flex items-start gap-2 ${
+                        feature.highlight ? "text-green-50 py-0.5" : "py-0.5"
+                      }`}
+                    >
+                      <CircleCheck
+                        className={`size-4 mt-0.5 shrink-0 ${
+                          feature.highlight ? "text-green-600" : "text-primary"
+                        }`}
+                      />
+                      <span
+                        className={`${
+                          feature.highlight ? "font-medium text-green-800" : ""
+                        } leading-snug text-base`}
+                      >
                         {feature.text}
                       </span>
                     </li>
@@ -198,21 +239,23 @@ const Pricing2 = ({
                 </ul>
               </div>
             </CardContent>
-            
+
             <CardFooter className="pt-4 pb-5 px-5 flex-shrink-0">
               <div className="w-full space-y-2">
-                <Button asChild className="w-full bg-gradient-to-r from-[#E97939] to-[#8A39DB] hover:from-[#E97939]/90 hover:to-[#8A39DB]/90 py-5 text-base font-bold shadow-xl hover:shadow-2xl transition-all duration-300">
-                  <a
-                    href={getPlanUrl(plan, isYearly)}
-                    target="_blank"
-                  >
-                    {getButtonText(plan)}
-                    <ArrowRight className="ml-2 size-4" />
-                  </a>
+                <Button
+                  onClick={() => handleButtonClick(plan)}
+                  className="w-full bg-gradient-to-r from-[#E97939] to-[#8A39DB] hover:from-[#E97939]/90 hover:to-[#8A39DB]/90 py-5 text-base font-bold shadow-xl hover:shadow-2xl transition-all duration-300"
+                >
+                  {getButtonText(plan)}
+                  <ArrowRight className="ml-2 size-4" />
                 </Button>
-                <div className="text-center">
-                  <div className="text-xs text-muted-foreground">✅ Sem cartão • ✅ Cancele quando quiser</div>
-                </div>
+                {!isPricingPage && (
+                  <div className="text-center">
+                    <div className="text-xs text-muted-foreground">
+                      ✅ Sem cartão • ✅ Cancele quando quiser
+                    </div>
+                  </div>
+                )}
               </div>
             </CardFooter>
           </Card>
@@ -220,90 +263,106 @@ const Pricing2 = ({
       );
     } else {
       return (
-        <Card
-          key={plan.id}
-          className="flex w-80 h-full flex-col justify-between text-left bg-white-pure border-white-warm shadow-white-elevated hover:shadow-cool-teal transition-all duration-300 relative"
-        >
+        <div key={plan.id} className="p-[3px] rounded-2xl relative h-full">
+          <Card className="flex w-80 h-full flex-col justify-between text-left bg-white-pure rounded-xl elevated-2">
+            <CardHeader className="pt-5 pb-3 px-5 flex-shrink-0">
+              <CardTitle className="">
+                <p>{plan.name}</p>
+              </CardTitle>
+              <p className="text-sm text-muted-foreground leading-snug mb-3">
+                {plan.description}
+              </p>
 
-          <CardHeader className="pt-5 pb-3 px-5 flex-shrink-0">
-            <CardTitle className="flex items-center justify-between mb-2">
-              <p className="text-lg font-bold">{plan.name}</p>
-              {plan.badge && (
-                <div className="bg-blue-50 border border-blue-200 rounded-full px-2 py-1">
-                  <span className="text-xs font-medium text-blue-800">{plan.badge}</span>
+              {/* Preço com animação */}
+              <div className="space-y-2 mb-3">
+                <div className="flex items-baseline gap-2">
+                  <span className={`text-4xl font-bold bg-clip-text`}>
+                    {displayPrice}
+                  </span>
+                  {plan.id !== "empresarial" && (
+                    <span className="text-sm text-muted-foreground">/mês</span>
+                  )}
                 </div>
-              )}
-            </CardTitle>
-            <p className="text-sm text-muted-foreground mb-3 leading-snug">
-              {plan.description}
-            </p>
-            
-            {/* Preço com animação */}
-            <div className="space-y-2 mb-3">
-              <div className="flex items-baseline gap-2">
-                <span className={`${plan.id === 'empresarial' ? 'text-2xl' : 'text-3xl'} font-bold transition-all duration-300 ${isAnimating ? 'scale-110 opacity-60' : 'scale-100 opacity-100'}`}>
-                  {displayPrice}
-                </span>
-                {plan.id !== 'empresarial' && (
-                  <span className="text-sm text-muted-foreground">/mês</span>
+
+                {/* Economia anual */}
+                <div className="flex items-center min-h-[20px]">
+                  {isYearly && plan.savings && plan.id !== "empresarial" ? (
+                    <div className="inline-flex items-center gap-2 bg-green-50 border border-green-200 rounded-full px-2 py-1">
+                      <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
+                      <span className="text-xs font-medium text-green-800">
+                        {plan.savings}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-muted-foreground opacity-60">
+                      {plan.id === "empresarial"
+                        ? "Plano personalizado"
+                        : "Cobrança mensal"}
+                    </div>
+                  )}
+                </div>
+
+                {/* ROI Badge */}
+                {plan.roi && (
+                  <div className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-full px-2 py-1">
+                    <TrendingUp className="w-3 h-3 text-blue-600" />
+                    <span className="text-xs font-medium text-blue-800">
+                      {plan.roi}
+                    </span>
+                  </div>
                 )}
               </div>
+            </CardHeader>
 
-              {/* Economia anual */}
-              <div className="flex items-center min-h-[20px]">
-                {isYearly && plan.savings && plan.id !== 'empresarial' ? (
-                  <div className="inline-flex items-center gap-2 bg-green-50 border border-green-200 rounded-full px-2 py-1">
-                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
-                    <span className="text-xs font-medium text-green-800">{plan.savings}</span>
-                  </div>
-                ) : (
-                  <div className="text-xs text-muted-foreground opacity-60">
-                    {plan.id === 'empresarial' ? 'Plano personalizado' : `Cobrança ${isYearly ? 'anual' : 'mensal'}`}
-                  </div>
-                )}
+            <CardContent className="flex-1 px-5 py-0 overflow-hidden">
+              <Separator className="mb-3" />
+              <div className="h-full overflow-y-auto">
+                <ul className="space-y-1.5 pb-2">
+                  {features.map((feature, index) => (
+                    <li
+                      key={index}
+                      className={`flex items-start gap-2 ${
+                        feature.highlight ? "text-green-50 py-0.5" : "py-0.5"
+                      }`}
+                    >
+                      <CircleCheck
+                        className={`size-4 mt-0.5 shrink-0 ${
+                          feature.highlight ? "text-green-600" : "text-primary"
+                        }`}
+                      />
+                      <span
+                        className={`${
+                          feature.highlight ? "font-medium text-green-800" : ""
+                        } leading-snug text-base`}
+                      >
+                        {feature.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
+            </CardContent>
 
-              {/* ROI Badge */}
-              {plan.roi && (
-                <div className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-full px-2 py-1">
-                  <TrendingUp className="w-3 h-3 text-blue-600" />
-                  <span className="text-xs font-medium text-blue-800">{plan.roi}</span>
-                </div>
-              )}
-            </div>
-          </CardHeader>
-          
-          <CardContent className="flex-1 px-5 py-0 overflow-hidden">
-            <Separator className="mb-6" />
-            <div className="h-full overflow-y-auto">
-              <ul className="space-y-2">
-                {plan.features.map((feature: string, index: number) => (
-                  <li key={index} className="flex items-center gap-2">
-                    <CircleCheck className="size-4 text-primary" />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </CardContent>
-          
-          <CardFooter className="pt-4 pb-5 px-5 flex-shrink-0">
-            <div className="w-full space-y-2">
-              <Button asChild className="w-full py-5 font-semibold hover:shadow-lg transition-shadow duration-300">
-                <a
-                  href={getPlanUrl(plan, isYearly)}
-                  target="_blank"
+            <CardFooter className="pt-4 pb-5 px-5 flex-shrink-0">
+              <div className="w-full space-y-2">
+                <Button
+                  onClick={() => handleButtonClick(plan)}
+                  className="w-full bg-gradient-to-r from-[#E97939] to-[#8A39DB] hover:from-[#E97939]/90 hover:to-[#8A39DB]/90 py-5 text-base font-bold shadow-xl hover:shadow-2xl transition-all duration-300"
                 >
                   {getButtonText(plan)}
                   <ArrowRight className="ml-2 size-4" />
-                </a>
-              </Button>
-              <div className="text-center">
-                <div className="text-xs text-muted-foreground">✅ Sem cartão • ✅ Cancele quando quiser</div>
+                </Button>
+                {!isPricingPage && (
+                  <div className="text-center">
+                    <div className="text-xs text-muted-foreground">
+                      ✅ Sem cartão • ✅ Cancele quando quiser
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          </CardFooter>
-        </Card>
+            </CardFooter>
+          </Card>
+        </div>
       );
     }
   };
@@ -312,14 +371,14 @@ const Pricing2 = ({
   const getOrderedPlans = () => {
     const popularPlan = plans.find((plan: PlanData) => plan.popular);
     const otherPlans = plans.filter((plan: PlanData) => !plan.popular);
-    
+
     if (!popularPlan) return plans;
-    
+
     // Se temos 3 planos, colocar o popular no meio
     if (otherPlans.length === 2) {
       return [otherPlans[0], popularPlan, otherPlans[1]];
     }
-    
+
     // Para outros casos, popular primeiro
     return [popularPlan, ...otherPlans];
   };
@@ -329,49 +388,50 @@ const Pricing2 = ({
   return (
     <section className="py-24 bg-gradient-to-b from-background to-white-soft flex justify-center">
       <div className="container px-4">
-        <div className="mx-auto flex max-w-5xl flex-col items-center gap-6 text-center">
-          {/* <h2 className="text-3xl md:text-5xl font-bold mb-6 bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
-            {heading}
-          </h2>
-          <p className="text-lg text-muted-foreground leading-relaxed mb-8">{description}</p>
-          <div className="flex items-center gap-3 text-lg bg-white-soft border border-white-warm rounded-2xl px-6 py-4 shadow-white-soft mb-12">
-            Mensal
-            <Switch
-              checked={isYearly}
-              onCheckedChange={() => setIsYearly(!isYearly)}
-            />
-            Anual
-          </div> */}
-
+        <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
           {/* INTEREST - Headlines persuasivos */}
-          <h2 className="text-3xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
+          <h2 className="text-3xl md:text-5xl font-bold bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
             {heading}
           </h2>
-          <p className="text-lg text-muted-foreground leading-relaxed max-w-4xl">{description}</p>
-          
+          <p className="text-lg text-muted-foreground leading-relaxed max-w-4xl mb-6">
+            {description}
+          </p>
+
           {/* DESIRE - Social Proof com Resultados */}
           <div className="flex flex-wrap justify-center gap-6 mb-8">
             <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-full px-4 py-2">
               <Star className="w-4 h-4 text-yellow-500" />
-              <span className="text-sm font-medium text-green-800">4.9/5 estrelas</span>
+              <span className="text-sm font-medium text-green-800">
+                4.9/5 estrelas
+              </span>
             </div>
             <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-full px-4 py-2">
               <Clock className="w-4 h-4 text-blue-600" />
-              <span className="text-sm font-medium text-blue-800">Setup em 24h</span>
+              <span className="text-sm font-medium text-blue-800">
+                Setup em 24h
+              </span>
             </div>
             <div className="flex items-center gap-2 bg-purple-50 border border-purple-200 rounded-full px-4 py-2">
               <Shield className="w-4 h-4 text-purple-600" />
-              <span className="text-sm font-medium text-purple-800">30 dias garantidos</span>
+              <span className="text-sm font-medium text-purple-800">
+                30 dias garantidos
+              </span>
             </div>
           </div>
 
           {/* Switch Anual/Mensal MELHORADO com animações */}
           <div className="relative">
             <div className="flex items-center gap-6 text-lg bg-white/80 backdrop-blur-sm border border-white-warm rounded-3xl px-8 py-6 shadow-lg mb-8 transition-all duration-300 hover:shadow-xl">
-              <span className={`transition-all duration-300 ${!isYearly ? 'font-bold text-primary scale-110' : 'text-muted-foreground'}`}>
+              <span
+                className={`transition-all duration-300 ${
+                  !isYearly
+                    ? "font-bold text-primary scale-110"
+                    : "text-muted-foreground"
+                }`}
+              >
                 Mensal
               </span>
-              
+
               <div className="relative">
                 <Switch
                   checked={isYearly}
@@ -379,13 +439,25 @@ const Pricing2 = ({
                   className="data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-green-500 data-[state=checked]:to-green-600"
                 />
               </div>
-              
-              <span className={`transition-all duration-300 ${isYearly ? 'font-bold text-primary scale-110' : 'text-muted-foreground'}`}>
+
+              <span
+                className={`transition-all duration-300 ${
+                  isYearly
+                    ? "font-bold text-primary scale-110"
+                    : "text-muted-foreground"
+                }`}
+              >
                 Anual
               </span>
-              
+
               {/* Badge de economia que aparece com animação */}
-              <div className={`transition-all duration-500 ${isYearly ? 'opacity-100 scale-100 translate-x-0' : 'opacity-0 scale-75 translate-x-4'}`}>
+              <div
+                className={`transition-all duration-500 ${
+                  isYearly
+                    ? "opacity-100 scale-100 translate-x-0"
+                    : "opacity-0 scale-75 translate-x-4"
+                }`}
+              >
                 <div className="bg-gradient-to-r from-green-100 to-emerald-100 border border-green-300 rounded-full px-4 py-2 shadow-sm">
                   <span className="text-sm font-bold text-green-700 flex items-center gap-2">
                     💰 Economize até 30%
@@ -407,23 +479,6 @@ const Pricing2 = ({
             )}
           </div>
 
-          {/* Testimonial Rápido */}
-          {/* <div className="max-w-3xl mx-auto p-6 bg-white/80 backdrop-blur-sm rounded-2xl border border-white-warm shadow-white-soft mb-12">
-            <p className="text-lg text-muted-foreground italic mb-3">
-              &ldquo;Investimos R$ 250/mês e tivemos retorno de R$ 18.000 no primeiro trimestre. 
-              A IA da Vera é impressionante!&rdquo;
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-r from-[#E97939] to-[#8A39DB] rounded-full flex items-center justify-center text-white font-bold text-sm">
-                AS
-              </div>
-              <div className="text-left">
-                <p className="font-semibold text-foreground">Ana Santos</p>
-                <p className="text-sm text-muted-foreground">Fundadora, Digital Solutions</p>
-              </div>
-            </div>
-          </div> */}
-
           {/* ACTION - Cards dos Planos com alinhamento perfeito */}
           {/* Renderizar carrossel para dispositivos móveis */}
           {isMobile ? (
@@ -431,7 +486,10 @@ const Pricing2 = ({
               <Carousel opts={{ loop: true, align: "center" }}>
                 <CarouselContent className="-ml-2 md:-ml-4">
                   {orderedPlans.map((plan: PlanData) => (
-                    <CarouselItem key={plan.id} className="pl-2 md:pl-4 flex justify-center">
+                    <CarouselItem
+                      key={plan.id}
+                      className="pl-2 md:pl-4 flex justify-center"
+                    >
                       <div className="w-full flex justify-center">
                         {renderPlanCard(plan)}
                       </div>
@@ -442,38 +500,19 @@ const Pricing2 = ({
                 <CarouselNext className="right-1" />
               </Carousel>
             </div>
-                      ) : (
-              /* Layout com alinhamento perfeito para telas maiores */
-              <div className="flex flex-row items-stretch justify-center gap-8 w-full max-w-7xl mx-auto mt-12 h-[650px]">
-                {orderedPlans.map((plan: PlanData) => (
-                  <div key={plan.id} className="flex flex-col justify-start h-full">
-                    {renderPlanCard(plan)}
-                  </div>
-                ))}
-              </div>
-            )}
-
-          {/* Garantias Finais */}
-          <div className="mt-16 text-center max-w-5xl mx-auto">
-            <h3 className="text-2xl font-bold mb-8">Todas as Garantias Que Você Precisa</h3>
-            <div className="grid md:grid-cols-3 gap-8">
-              <div className="p-6 bg-green-50 rounded-2xl border border-green-200 hover:shadow-lg transition-all duration-300">
-                <Shield className="w-12 h-12 text-green-600 mx-auto mb-4" />
-                <div className="font-bold text-xl text-green-800 mb-2">30 Dias Grátis</div>
-                <div className="text-green-600">Teste sem compromisso</div>
-              </div>
-              <div className="p-6 bg-blue-50 rounded-2xl border border-blue-200 hover:shadow-lg transition-all duration-300">
-                <Clock className="w-12 h-12 text-blue-600 mx-auto mb-4" />
-                <div className="font-bold text-xl text-blue-800 mb-2">Setup em 24h</div>
-                <div className="text-blue-600">Comece a vender amanhã</div>
-              </div>
-              <div className="p-6 bg-purple-50 rounded-2xl border border-purple-200 hover:shadow-lg transition-all duration-300">
-                <Users className="w-12 h-12 text-purple-600 mx-auto mb-4" />
-                <div className="font-bold text-xl text-purple-800 mb-2">Suporte VIP</div>
-                <div className="text-purple-600">Ajuda quando precisar</div>
-              </div>
+          ) : (
+            /* Layout com alinhamento perfeito para telas maiores */
+            <div className="flex flex-row items-stretch justify-center gap-8 w-full max-w-7xl mx-auto mt-12 h-[650px]">
+              {orderedPlans.map((plan: PlanData) => (
+                <div
+                  key={plan.id}
+                  className="flex flex-col justify-start h-full"
+                >
+                  {renderPlanCard(plan)}
+                </div>
+              ))}
             </div>
-          </div>
+          )}
         </div>
       </div>
     </section>

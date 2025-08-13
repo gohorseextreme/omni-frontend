@@ -149,12 +149,10 @@ export default function CreateAgentPage() {
                 product.value.replace(/[R$\s.]/g, "").replace(",", ".")
               )
             : undefined,
-          cta_type: product.ctaType || "",
-          cta_url: product.ctaLink || "",
+          ctaType: product.ctaType || "",
+          ctaUrl: product.ctaLink || "",
         })),
       };
-
-      console.log("payload", payload);
 
       const response = await fetchApi("/api/agents", {
         method: "POST",
