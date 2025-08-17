@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { formatPhoneNumber } from "@/lib/utils";
-import { Bot, Volume2 } from "lucide-react";
+import { Bot, Volume2, Image as ImageIcon } from "lucide-react";
 import { Ticket, TicketStatus } from "@/types/ticket";
 import { chatService } from "@/services/chat";
 import "../app/globals.css";
@@ -250,6 +250,11 @@ export function TicketCard({
                     ({audioDuration})
                   </span>
                 )}
+              </span>
+            ) : lastMessage.messageType === "IMAGE" ? (
+              <span className="flex items-center gap-1">
+                <ImageIcon className="h-4 w-4" />
+                <span>Imagem</span>
               </span>
             ) : (
               <span>{lastMessage.message}</span>

@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
-import { Ticket, TicketMessage, TicketStatus } from "@/types/ticket";
+import {
+  Ticket,
+  TicketMessage,
+  TicketStatus,
+  MessageType,
+} from "@/types/ticket";
 import { chatService } from "@/services/chat";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -59,6 +64,7 @@ export function Chat({
   );
   const [recordingTime, setRecordingTime] = useState(0);
   const [isSendingAudio, setIsSendingAudio] = useState(false);
+  const [isSendingImage, setIsSendingImage] = useState(false);
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
@@ -223,11 +229,43 @@ export function Chat({
     type: string
   ) => {
     const file = event.target.files?.[0];
-    if (file) {
-      // Aqui você pode implementar a lógica de upload do arquivo
+    if (!file) return;
+
+    if (type === "image") {
+      sendImage(file);
+    } else {
       console.log(`Uploading ${type}:`, file.name);
-      // Por enquanto, vamos apenas mostrar o nome do arquivo na mensagem
       setNewMessage((prev) => prev + `📎 ${file.name}`);
+    }
+
+    event.target.value = "";
+  };
+
+  const sendImage = async (file: File) => {
+    try {
+      setIsSendingImage(true);
+      setError(null);
+
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const response = await fetchApi(
+        `/api/tickets/${ticket.id}/messages/upload-image`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
+
+      const newMessageData = await response.json();
+      setMessages((prev) => [...prev, newMessageData]);
+      chatService.sendMessage(ticket.id, newMessageData);
+      chatService.markAsRead(ticket.id);
+    } catch (error) {
+      console.error("Erro ao enviar imagem:", error);
+      setError("Não foi possível enviar a imagem. Tente novamente.");
+    } finally {
+      setIsSendingImage(false);
     }
   };
 
@@ -399,6 +437,22 @@ export function Chat({
     );
   };
 
+  const getMessageStyles = (message: TicketMessage) => {
+    const base = "break-words whitespace-pre-wrap rounded-2xl elevated-1";
+    const padding =
+      message.messageType === MessageType.AUDIO ||
+      message.messageType === MessageType.IMAGE
+        ? "p-2"
+        : "p-4";
+    const color =
+      message.senderType === "AI" || message.senderType === "OMNIFY"
+        ? "bg-gradient-to-r from-purple-500 to-purple-600 text-white"
+        : message.senderType === "USER"
+        ? "bg-gradient-to-r from-primary to-purple-600 text-white"
+        : "bg-white-pure border border-white-warm";
+    return `${base} ${color} ${padding}`;
+  };
+
   return (
     <div className="flex flex-col h-full bg-white-warm">
       {/* Nível 1: Header */}
@@ -556,59 +610,73 @@ export function Chat({
                   </div>
 
                   {/* Mensagem */}
-                  <div
-                    className={`break-words whitespace-pre-wrap rounded-2xl elevated-1 ${
-                      message.senderType === "AI" ||
-                      message.senderType === "OMNIFY"
-                        ? "bg-gradient-to-r from-purple-500 to-purple-600 text-white"
-                        : message.senderType === "USER"
-                        ? "bg-gradient-to-r from-primary to-purple-600 text-white"
-                        : "bg-white-pure border border-white-warm"
-                    } ${message.messageType === "AUDIO" ? "p-2" : "p-4"}`}
-                  >
-                    {message.messageType === "AUDIO" ? (
-                      <div className="space-y-2">
-                        <AudioMessage
-                          audioUrl={message.message}
-                          variant={
-                            message.senderType === "AI" ||
-                            message.senderType === "OMNIFY"
-                              ? "ai"
-                              : message.senderType === "USER"
-                              ? "user"
-                              : "default"
-                          }
-                        />
-                        <p
-                          className={`text-xs ${
-                            message.senderType === "AI" ||
-                            message.senderType === "USER" ||
-                            message.senderType === "OMNIFY"
-                              ? "text-white/70"
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          {formatDate(message.createdAt)}
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        <p className="text-sm leading-relaxed">
-                          {message.message}
-                        </p>
-                        <p
-                          className={`text-xs mt-2 ${
-                            message.senderType === "AI" ||
-                            message.senderType === "USER" ||
-                            message.senderType === "OMNIFY"
-                              ? "text-white/70"
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          {formatDate(message.createdAt)}
-                        </p>
-                      </>
-                    )}
+                  <div className="flex-1 max-w-md">
+                    <div className={getMessageStyles(message)}>
+                      {message.messageType === "AUDIO" ? (
+                        <div className="space-y-2">
+                          <AudioMessage
+                            audioUrl={message.message}
+                            variant={
+                              message.senderType === "AI" ||
+                              message.senderType === "OMNIFY"
+                                ? "ai"
+                                : message.senderType === "USER"
+                                ? "user"
+                                : "default"
+                            }
+                          />
+                          <p
+                            className={`text-xs ${
+                              message.senderType === "AI" ||
+                              message.senderType === "USER" ||
+                              message.senderType === "OMNIFY"
+                                ? "text-white/70"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {formatDate(message.createdAt)}
+                          </p>
+                        </div>
+                      ) : message.messageType === "IMAGE" ? (
+                        <div className="space-y-2">
+                          <Image
+                            src={message.message || "/placeholder.svg"}
+                            alt="Imagem enviada"
+                            width={250}
+                            height={150}
+                            className="rounded-lg w-full h-auto object-cover"
+                          />
+                          <p
+                            className={`text-xs ${
+                              message.senderType === "AI" ||
+                              message.senderType === "USER" ||
+                              message.senderType === "OMNIFY"
+                                ? "text-white/70"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {formatDate(message.createdAt)}
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-sm leading-relaxed">
+                            {message.message}
+                          </p>
+                          <p
+                            className={`text-xs mt-2 ${
+                              message.senderType === "AI" ||
+                              message.senderType === "USER" ||
+                              message.senderType === "OMNIFY"
+                                ? "text-white/70"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {formatDate(message.createdAt)}
+                          </p>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

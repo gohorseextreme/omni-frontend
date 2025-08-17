@@ -18,6 +18,7 @@ export enum TicketPriorityLevel {
 export enum MessageType {
   TEXT = "TEXT",
   AUDIO = "AUDIO",
+  IMAGE = "IMAGE",
 }
 
 export enum SenderType {
