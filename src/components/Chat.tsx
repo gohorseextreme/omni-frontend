@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TransferTicketModal } from "./TransferTicketModal";
 import { AudioMessage } from "./AudioMessage";
 import { Team } from "@/types/team";
+import { emojiCategories } from "@/constants/EmojiCategories.const";
 
 interface ChatProps {
   ticket: Ticket;
@@ -67,412 +68,10 @@ export function Chat({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
-
-  // Emojis organizados por categorias
-  const emojiCategories = {
-    faces: {
-      name: "Rostos",
-      icon: "😀",
-      emojis: [
-        "😀",
-        "😃",
-        "😄",
-        "😁",
-        "😆",
-        "😅",
-        "😂",
-        "🤣",
-        "😊",
-        "😇",
-        "🙂",
-        "🙃",
-        "😉",
-        "😌",
-        "😍",
-        "🥰",
-        "😘",
-        "😗",
-        "😙",
-        "😚",
-        "😋",
-        "😛",
-        "😝",
-        "😜",
-        "🤪",
-        "🤨",
-        "🧐",
-        "🤓",
-        "😎",
-        "🤩",
-        "🥳",
-        "😏",
-        "😒",
-        "😞",
-        "😔",
-        "😟",
-        "😕",
-        "🙁",
-        "☹️",
-        "😣",
-        "😖",
-        "😫",
-        "😩",
-        "🥺",
-        "😢",
-        "😭",
-        "😤",
-        "😠",
-        "😡",
-        "🤬",
-        "🤯",
-        "😳",
-        "🥵",
-        "🥶",
-        "😱",
-        "😨",
-        "😰",
-        "😥",
-        "😓",
-        "🤗",
-      ],
-    },
-    gestures: {
-      name: "Gestos",
-      icon: "👍",
-      emojis: [
-        "👍",
-        "👎",
-        "👌",
-        "🤌",
-        "🤏",
-        "✌️",
-        "🤞",
-        "🤟",
-        "🤘",
-        "🤙",
-        "👈",
-        "👉",
-        "👆",
-        "🖕",
-        "👇",
-        "☝️",
-        "👋",
-        "🤚",
-        "🖐️",
-        "✋",
-        "🖖",
-        "👏",
-        "🙌",
-        "🤝",
-        "🙏",
-        "✍️",
-        "💪",
-        "🦾",
-        "🦿",
-        "🦵",
-        "🦶",
-        "👂",
-        "🦻",
-        "👃",
-        "🧠",
-        "🫀",
-        "🫁",
-        "🦷",
-        "🦴",
-        "👀",
-        "👁️",
-        "👅",
-        "👄",
-        "💋",
-        "🩸",
-        "👶",
-        "🧒",
-        "👦",
-        "👧",
-        "🧑",
-      ],
-    },
-    animals: {
-      name: "Animais",
-      icon: "🐶",
-      emojis: [
-        "🐶",
-        "🐱",
-        "🐭",
-        "🐹",
-        "🐰",
-        "🦊",
-        "🐻",
-        "🐼",
-        "🐨",
-        "🐯",
-        "🦁",
-        "🐮",
-        "🐷",
-        "🐽",
-        "🐸",
-        "🐵",
-        "🙈",
-        "🙉",
-        "🙊",
-        "🐒",
-        "🐔",
-        "🐧",
-        "🐦",
-        "🐤",
-        "🐣",
-        "🐥",
-        "🦆",
-        "🦅",
-        "🦉",
-        "🦇",
-        "🐺",
-        "🐗",
-        "🐴",
-        "🦄",
-        "🐝",
-        "🐛",
-        "🦋",
-        "🐌",
-        "🐞",
-        "🐜",
-        "🦟",
-        "🦗",
-        "🕷️",
-        "🦂",
-        "🐢",
-        "🐍",
-        "🦎",
-        "🦖",
-        "🦕",
-        "🐙",
-      ],
-    },
-    food: {
-      name: "Comida",
-      icon: "🍕",
-      emojis: [
-        "🍎",
-        "🍊",
-        "🍋",
-        "🍌",
-        "🍉",
-        "🍇",
-        "🍓",
-        "🫐",
-        "🍈",
-        "🍒",
-        "🍑",
-        "🥭",
-        "🍍",
-        "🥥",
-        "🥝",
-        "🍅",
-        "🍆",
-        "🥑",
-        "🥦",
-        "🥬",
-        "🥒",
-        "🌶️",
-        "🫑",
-        "🌽",
-        "🥕",
-        "🫒",
-        "🧄",
-        "🧅",
-        "🥔",
-        "🍠",
-        "🥐",
-        "🍞",
-        "🥖",
-        "🥨",
-        "🧀",
-        "🥚",
-        "🍳",
-        "🧈",
-        "🥞",
-        "🧇",
-        "🥓",
-        "🥩",
-        "🍗",
-        "🍖",
-        "🦴",
-        "🌭",
-        "🍔",
-        "🍟",
-        "🍕",
-        "🥪",
-      ],
-    },
-    activities: {
-      name: "Atividades",
-      icon: "⚽",
-      emojis: [
-        "⚽",
-        "🏀",
-        "🏈",
-        "⚾",
-        "🥎",
-        "🎾",
-        "🏐",
-        "🏉",
-        "🥏",
-        "🎱",
-        "🪀",
-        "🏓",
-        "🏸",
-        "🏒",
-        "🏑",
-        "🥍",
-        "🏏",
-        "🪃",
-        "🥅",
-        "⛳",
-        "🪁",
-        "🏹",
-        "🎣",
-        "🤿",
-        "🥊",
-        "🥋",
-        "🎽",
-        "🛹",
-        "🛷",
-        "⛸️",
-        "🥌",
-        "🎿",
-        "⛷️",
-        "🏂",
-        "🪂",
-        "🏋️",
-        "🤼",
-        "🤸",
-        "⛹️",
-        "🤺",
-        "🏇",
-        "🧘",
-        "🏄",
-        "🏊",
-        "🤽",
-        "🚣",
-        "🧗",
-        "🚵",
-        "🚴",
-        "🏆",
-      ],
-    },
-    objects: {
-      name: "Objetos",
-      icon: "💎",
-      emojis: [
-        "⌚",
-        "📱",
-        "📲",
-        "💻",
-        "⌨️",
-        "🖥️",
-        "🖨️",
-        "🖱️",
-        "🖲️",
-        "🕹️",
-        "🗜️",
-        "💽",
-        "💾",
-        "💿",
-        "📀",
-        "📼",
-        "📷",
-        "📸",
-        "📹",
-        "🎥",
-        "📽️",
-        "🎞️",
-        "📞",
-        "☎️",
-        "📟",
-        "📠",
-        "📺",
-        "📻",
-        "🎙️",
-        "🎚️",
-        "🎛️",
-        "🧭",
-        "⏱️",
-        "⏲️",
-        "⏰",
-        "🕰️",
-        "⌛",
-        "⏳",
-        "📡",
-        "🔋",
-        "🪫",
-        "🔌",
-        "💡",
-        "🔦",
-        "🕯️",
-        "🪔",
-        "🧯",
-        "🛢️",
-        "💸",
-        "💵",
-      ],
-    },
-    symbols: {
-      name: "Símbolos",
-      icon: "❤️",
-      emojis: [
-        "❤️",
-        "🧡",
-        "💛",
-        "💚",
-        "💙",
-        "💜",
-        "🖤",
-        "🤍",
-        "🤎",
-        "💔",
-        "❣️",
-        "💕",
-        "💞",
-        "💓",
-        "💗",
-        "💖",
-        "💘",
-        "💝",
-        "💟",
-        "☮️",
-        "✝️",
-        "☪️",
-        "🕉️",
-        "☸️",
-        "✡️",
-        "🔯",
-        "🕎",
-        "☯️",
-        "☦️",
-        "🛐",
-        "⭐",
-        "🌟",
-        "✨",
-        "⚡",
-        "☄️",
-        "💫",
-        "🔥",
-        "💯",
-        "✅",
-        "❌",
-        "❎",
-        "➕",
-        "➖",
-        "➗",
-        "✖️",
-        "🟰",
-        "💲",
-        "💱",
-        "™️",
-        "©️",
-      ],
-    },
-  };
+  const messageKeysRef = useRef<Set<string>>(new Set());
+  const getMessageKey = (msg: TicketMessage) =>
+    msg.id?.toString() ||
+    `${msg.senderIdentifier}-${new Date(msg.createdAt).getTime()}-${msg.message}`;
 
   useEffect(() => {
     const loadMessages = async () => {
@@ -481,6 +80,9 @@ export function Chat({
         setError(null);
         const response = await fetchApi(`/api/tickets/${ticket.id}/messages`);
         const loadedMessages = await response.json();
+        messageKeysRef.current = new Set(
+          loadedMessages.map((m: TicketMessage) => getMessageKey(m))
+        );
         setMessages(loadedMessages);
         chatService.markAsRead(ticket.id);
       } catch (error) {
@@ -491,20 +93,28 @@ export function Chat({
       }
     };
 
-    // Conectar ao chat e carregar mensagens
+    messageKeysRef.current.clear();
     chatService.connect();
     loadMessages();
 
-    // Configurar listener para novas mensagens
     const unsubscribe = chatService.onNewMessage((message) => {
       console.log("Chat: Nova mensagem recebida:", message);
       if (message.ticketId === ticket.id) {
-        setMessages((prev) => [...prev, message]);
+        const key = getMessageKey(message);
+        if (!messageKeysRef.current.has(key)) {
+          messageKeysRef.current.add(key);
+          setMessages((prev) => [...prev, message]);
+        }
       }
+    });
+
+    const unsubscribeConnect = chatService.onConnect(() => {
+      loadMessages();
     });
 
     return () => {
       unsubscribe();
+      unsubscribeConnect();
       chatService.disconnect();
     };
   }, [ticket.id]);
@@ -567,8 +177,11 @@ export function Chat({
         }),
       });
       const newMessageData = await response.json();
-      setMessages((prev) => [...prev, newMessageData]);
-      chatService.sendMessage(ticket.id, newMessageData);
+      const key = getMessageKey(newMessageData);
+      if (!messageKeysRef.current.has(key)) {
+        messageKeysRef.current.add(key);
+        setMessages((prev) => [...prev, newMessageData]);
+      }
       chatService.markAsRead(ticket.id);
       setNewMessage("");
     } catch (error) {
@@ -712,8 +325,11 @@ export function Chat({
       );
 
       const newMessageData = await response.json();
-      setMessages((prev) => [...prev, newMessageData]);
-      chatService.sendMessage(ticket.id, newMessageData);
+      const key = getMessageKey(newMessageData);
+      if (!messageKeysRef.current.has(key)) {
+        messageKeysRef.current.add(key);
+        setMessages((prev) => [...prev, newMessageData]);
+      }
       chatService.markAsRead(ticket.id);
 
       // Limpar estado de gravação

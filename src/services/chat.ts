@@ -4,11 +4,13 @@ import { WebSocketEvents } from "@/types/chat";
 
 type MessageCallback = (message: TicketMessage) => void;
 type TicketCallback = (ticket: Ticket) => void;
+type ConnectCallback = () => void;
 
 class ChatService {
   private socket: Socket | null = null;
   private messageCallbacks: Set<MessageCallback> = new Set();
   private ticketCallbacks: Set<TicketCallback> = new Set();
+  private connectCallbacks: Set<ConnectCallback> = new Set();
   private unreadMessages: Map<number, number> = new Map();
   private unreadCallbacks: Set<() => void> = new Set();
   private isInitialized = false;
@@ -58,6 +60,7 @@ class ChatService {
       console.log("ChatService: Conectado ao WebSocket com sucesso!");
       console.log("ChatService: Socket ID:", this.socket?.id);
       this.isConnecting = false;
+      this.connectCallbacks.forEach((callback) => callback());
     });
 
     this.socket.on("connect_error", (error) => {
@@ -172,6 +175,14 @@ class ChatService {
   onNewTicket(callback: TicketCallback): () => void {
     console.log("ChatService: Registrando callback para novos tickets");
     return this.onTicketUpdate(callback);
+  }
+
+  onConnect(callback: ConnectCallback): () => void {
+    this.connectCallbacks.add(callback);
+    if (this.socket?.connected) {
+      callback();
+    }
+    return () => this.connectCallbacks.delete(callback);
   }
 
   markAsRead(ticketId: number) {
