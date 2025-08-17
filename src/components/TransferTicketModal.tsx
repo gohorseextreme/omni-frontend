@@ -103,9 +103,9 @@ export function TransferTicketModal({
       ]);
 
       // Validar e extrair arrays dos dados recebidos
-      setTeams(Array.isArray(teamsData) ? teamsData : []);
+      setTeams(Array.isArray(teamsData?.teams) ? teamsData.teams : []);
       setUsers(Array.isArray(usersData?.users) ? usersData.users : []);
-      setAgents(Array.isArray(agentsData) ? agentsData : []);
+      setAgents(Array.isArray(agentsData?.agents) ? agentsData.agents : []);
     } catch (error) {
       console.error('Erro ao carregar dados:', error);
       setError('Não foi possível carregar os dados. Tente novamente.');
