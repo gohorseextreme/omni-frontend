@@ -64,7 +64,7 @@ export function Chat({
   );
   const [recordingTime, setRecordingTime] = useState(0);
   const [isSendingAudio, setIsSendingAudio] = useState(false);
-  const [isSendingImage, setIsSendingImage] = useState(false);
+  const [, setIsSendingImage] = useState(false);
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
