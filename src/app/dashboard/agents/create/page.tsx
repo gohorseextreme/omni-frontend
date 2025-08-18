@@ -1126,7 +1126,7 @@ export default function CreateAgentPage() {
     try {
       const response = await fetchApi("/api/teams");
       const data = await response.json();
-      setTeams(data);
+      setTeams(data.teams);
     } catch (error) {
       console.error("Erro ao buscar equipes:", error);
       toast.error("Erro ao buscar equipes");
