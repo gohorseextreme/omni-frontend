@@ -4,11 +4,15 @@ import { WebSocketEvents } from "@/types/chat";
 
 type MessageCallback = (message: TicketMessage) => void;
 type TicketCallback = (ticket: Ticket) => void;
+type TicketUpdateCallback = (update: WebSocketEvents["ticket_updated"]) => void;
 type ConnectCallback = () => void;
+
 
 class ChatService {
   private socket: Socket | null = null;
   private messageCallbacks: Set<MessageCallback> = new Set();
+  private newTicketCallbacks: Set<TicketCallback> = new Set();
+  private ticketUpdateCallbacks: Set<TicketUpdateCallback> = new Set();
   private ticketCallbacks: Set<TicketCallback> = new Set();
   private connectCallbacks: Set<ConnectCallback> = new Set();
   private unreadMessages: Map<number, number> = new Map();
@@ -94,10 +98,10 @@ class ChatService {
 
     this.socket.on("new_ticket", (data: WebSocketEvents["new_ticket"]) => {
       console.log("ChatService: Novo ticket recebido via WebSocket:", data);
-      console.log(`ChatService: Notificando ${this.ticketCallbacks.size} callbacks de ticket`);
+      console.log(`ChatService: Notificando ${this.newTicketCallbacks.size} callbacks de ticket`);
       
       let callbackIndex = 0;
-      this.ticketCallbacks.forEach((callback) => {
+      this.newTicketCallbacks.forEach((callback) => {
         console.log(`ChatService: Executando callback ${callbackIndex + 1} para novo ticket`);
         try {
           callback(data);
@@ -107,6 +111,20 @@ class ChatService {
         callbackIndex++;
       });
     });
+
+    this.socket.on(
+      "ticket_updated",
+      (data: WebSocketEvents["ticket_updated"]) => {
+        console.log("ChatService: Ticket atualizado via WebSocket:", data);
+        this.ticketUpdateCallbacks.forEach((callback) => {
+          try {
+            callback(data);
+          } catch (error) {
+            console.error("ChatService: Erro ao executar callback de atualização de ticket:", error);
+          }
+        });
+      }
+    );
 
     this.socket.on("disconnect", (reason) => {
       console.log("ChatService: Desconectado do WebSocket. Razão:", reason);
@@ -163,18 +181,22 @@ class ChatService {
     };
   }
 
-  onTicketUpdate(callback: TicketCallback): () => void {
+  onTicketUpdate(callback: TicketUpdateCallback): () => void {
     console.log("ChatService: Registrando callback para atualizações de ticket");
-    this.ticketCallbacks.add(callback);
+    this.ticketUpdateCallbacks.add(callback);
     return () => {
       console.log("ChatService: Removendo callback de atualizações de ticket");
-      this.ticketCallbacks.delete(callback);
+      this.ticketUpdateCallbacks.delete(callback);
     };
   }
 
   onNewTicket(callback: TicketCallback): () => void {
     console.log("ChatService: Registrando callback para novos tickets");
-    return this.onTicketUpdate(callback);
+    this.newTicketCallbacks.add(callback);
+    return () => {
+      console.log("ChatService: Removendo callback de novos tickets");
+      this.newTicketCallbacks.delete(callback);
+    };
   }
 
   onConnect(callback: ConnectCallback): () => void {
@@ -210,6 +232,8 @@ class ChatService {
       id: this.socket?.id,
       messageCallbacks: this.messageCallbacks.size,
       ticketCallbacks: this.ticketCallbacks.size,
+      newTicketCallbacks: this.newTicketCallbacks.size,
+      ticketUpdateCallbacks: this.ticketUpdateCallbacks.size,
       isInitialized: this.isInitialized,
       isConnecting: this.isConnecting
     };
