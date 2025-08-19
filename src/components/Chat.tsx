@@ -121,7 +121,7 @@ export function Chat({
     return () => {
       unsubscribe();
       unsubscribeConnect();
-      chatService.disconnect();
+      // chatService.disconnect();
     };
   }, [ticket.id]);
 
