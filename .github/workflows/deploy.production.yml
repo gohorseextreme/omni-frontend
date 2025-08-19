@@ -34,7 +34,7 @@ jobs:
             public/ \
             package.json \
             package-lock.json \
-            next.config.js
+            next.config.ts
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
