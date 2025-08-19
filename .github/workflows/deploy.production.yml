@@ -93,6 +93,7 @@ jobs:
                      
             # Instala dependências de produção
             npm ci --legacy-peer-deps --only=production
+            npm install --save-exact --save-dev typescript --legacy-peer-deps
                      
             # Inicia a aplicação
             pm2 start /home/ubuntu/ecosystem.config.js --only $APP_NAME
