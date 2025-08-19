@@ -47,11 +47,11 @@ jobs:
           # This part correctly identifies the branch from the push event.
           if [ "${GITHUB_REF##*/}" == "main" ]; then
             DIR="/var/www/prod/nextjs-app"
-            APP_NAME="nextjs-prod"
+            APP_NAME="frontend-prod"
             PORT="3000"
           else
             DIR="/var/www/dev/nextjs-app"
-            APP_NAME="nextjs-dev"
+            APP_NAME="frontend-dev"
             PORT="3001"
           fi
                    
@@ -92,9 +92,9 @@ jobs:
             rm nextjs-app.tar.gz
                      
             # Instala dependências de produção
-            npm ci --only=production
+            npm ci --legacy-peer-deps --only=production
                      
-            # Inicia a aplicação Next.js
-            PORT=$PORT pm2 start npm --name $APP_NAME -- start
+            # Inicia a aplicação
+            pm2 start /home/ubuntu/ecosystem.config.js --only $APP_NAME
             pm2 save
           EOF
