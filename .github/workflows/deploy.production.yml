@@ -46,11 +46,11 @@ jobs:
           # 1. Determine variables based on the branch ONCE in the runner.
           # This part correctly identifies the branch from the push event.
           if [ "${GITHUB_REF##*/}" == "main" ]; then
-            DIR="/var/www/prod/nextjs-app"
+            DIR="/var/www/prod/frontend"
             APP_NAME="frontend-prod"
             PORT="3000"
           else
-            DIR="/var/www/dev/nextjs-app"
+            DIR="/var/www/dev/frontend"
             APP_NAME="frontend-staging"
             PORT="3001"
           fi
