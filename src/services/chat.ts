@@ -52,12 +52,28 @@ class ChatService {
       return;
     }
 
+    let token: string | null = null;
+    if (typeof window !== 'undefined') {
+      try {
+        token = localStorage.getItem('auth_token');
+      } catch (error) {
+        console.error('ChatService: Erro ao acessar localStorage:', error);
+      }
+    }
+
+    if (!token) {
+      console.error('ChatService: Token não encontrado');
+      this.isConnecting = false;
+      return;
+    }
+
     this.socket = io(wsUrl, {
       transports: ['websocket', 'polling'],
       timeout: 20000,
       reconnection: true,
       reconnectionAttempts: 5,
       reconnectionDelay: 1000,
+      auth: { token },
     });
 
     this.socket.on("connect", () => {
