@@ -51,7 +51,7 @@ jobs:
             PORT="3000"
           else
             DIR="/var/www/dev/nextjs-app"
-            APP_NAME="frontend-dev"
+            APP_NAME="frontend-staging"
             PORT="3001"
           fi
                    
