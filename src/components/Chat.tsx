@@ -7,7 +7,7 @@ import {
   TicketStatus,
   MessageType,
 } from "@/types/ticket";
-import { chatService } from "@/services/chat";
+import { useChat } from "@/components/ChatServiceProvider";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -68,10 +68,10 @@ export function Chat({
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
-  const [, setTicketScore] = useState(ticket.score ?? 0);
 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { onNewMessage, markAsRead, onConnect, getUnreadCount } = useChat();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -79,10 +79,6 @@ export function Chat({
   const getMessageKey = (msg: TicketMessage) =>
     msg.id?.toString() ||
     `${msg.senderIdentifier}-${new Date(msg.createdAt).getTime()}-${msg.message}`;
-
-  useEffect(() => {
-    setTicketScore(ticket.score ?? 0);
-  }, [ticket.score]);
 
   useEffect(() => {
     const loadMessages = async () => {
@@ -95,7 +91,7 @@ export function Chat({
           loadedMessages.map((m: TicketMessage) => getMessageKey(m))
         );
         setMessages(loadedMessages);
-        chatService.markAsRead(ticket.id);
+        markAsRead(ticket.id);
       } catch (error) {
         console.error("Chat: Erro ao carregar mensagens:", error);
         setError("Não foi possível carregar as mensagens. Tente novamente.");
@@ -105,54 +101,29 @@ export function Chat({
     };
 
     messageKeysRef.current.clear();
-    chatService.connect();
+    // socket connection handled by provider
     loadMessages();
 
-    const unsubscribe = chatService.onNewMessage(async (message) => {
+    const unsubscribe = onNewMessage((message) => {
       console.log("Chat: Nova mensagem recebida:", message);
       if (message.ticketId === ticket.id) {
         const key = getMessageKey(message);
         if (!messageKeysRef.current.has(key)) {
           messageKeysRef.current.add(key);
           setMessages((prev) => [...prev, message]);
-          try {
-            const response = await fetchApi(`/api/tickets/${ticket.id}`);
-            if (response.ok) {
-              const updated = await response.json();
-              setTicketScore(updated.score ?? 0);
-              onTicketUpdated?.();
-            }
-          } catch (err) {
-            console.error("Chat: Erro ao atualizar ticket:", err);
-          }
         }
       }
     });
 
-    const unsubscribeConnect = chatService.onConnect(() => {
+    const unsubscribeConnect = onConnect(() => {
       loadMessages();
     });
 
     return () => {
       unsubscribe();
       unsubscribeConnect();
-      chatService.disconnect();
     };
   }, [ticket.id]);
-
-  useEffect(() => {
-    const unsubscribe = chatService.onTicketUpdate((update) => {
-      if (update.ticketId === ticket.id) {
-        if (update.score !== undefined) {
-          setTicketScore(update.score ?? 0);
-        }
-        onTicketUpdated?.();
-      }
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, [ticket.id, onTicketUpdated]);
 
   // Buscar dados da equipe quando o ticket tiver areaId
   useEffect(() => {
@@ -217,7 +188,7 @@ export function Chat({
         messageKeysRef.current.add(key);
         setMessages((prev) => [...prev, newMessageData]);
       }
-      chatService.markAsRead(ticket.id);
+      markAsRead(ticket.id);
       setNewMessage("");
     } catch (error) {
       console.error("Chat: Erro ao enviar mensagem:", error);
@@ -288,8 +259,9 @@ export function Chat({
 
       const newMessageData = await response.json();
       setMessages((prev) => [...prev, newMessageData]);
-      chatService.sendMessage(ticket.id, newMessageData);
-      chatService.markAsRead(ticket.id);
+      // notify other listeners via socket
+      // provider already handles socket emission
+      markAsRead(ticket.id);
     } catch (error) {
       console.error("Erro ao enviar imagem:", error);
       setError("Não foi possível enviar a imagem. Tente novamente.");
@@ -397,7 +369,7 @@ export function Chat({
         messageKeysRef.current.add(key);
         setMessages((prev) => [...prev, newMessageData]);
       }
-      chatService.markAsRead(ticket.id);
+      markAsRead(ticket.id);
 
       // Limpar estado de gravação
       setAudioBlob(null);
@@ -512,10 +484,10 @@ export function Chat({
             </p>
           </div>
         </div>
-        {chatService.getUnreadCount(ticket.id) > 0 && (
+        {getUnreadCount(ticket.id) > 0 && (
           <div className="ml-auto p-4 flex items-center">
             <span className="bg-secondary text-white rounded-full px-3 py-1 text-xs font-medium">
-              {chatService.getUnreadCount(ticket.id)} nova(s)
+              {getUnreadCount(ticket.id)} nova(s)
             </span>
           </div>
         )}

@@ -12,7 +12,7 @@ import { Filter, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/fetchApi";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { chatService } from "@/services/chat";
+import { useChat } from "@/components/ChatServiceProvider";
 import { TicketCard, TicketCardSkeleton } from "./TicketCard";
 import { useDebounce } from "@/hooks/useDebounce";
 import Link from "next/link";
@@ -51,6 +51,7 @@ export function TicketList({
   const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
   const [teamFilter, setTeamFilter] = useState<number | null>(null);
   const [userFilter, setUserFilter] = useState<number | null>(null);
+  const { onNewMessage, onNewTicket } = useChat();
 
   const priorities = [
     { value: "CRITICAL", label: "🔴 Crítica" },
@@ -272,7 +273,7 @@ export function TicketList({
   }, [refreshTrigger, loadTickets, searchTerm]);
 
   useEffect(() => {
-    const unsubscribe = chatService.onNewMessage((message: TicketMessage) => {
+    const unsubscribe = onNewMessage((message: TicketMessage) => {
       setTickets((prevTickets) => {
         const updatedTickets = [...prevTickets];
         const index = updatedTickets.findIndex(
@@ -304,7 +305,7 @@ export function TicketList({
   }, [selectedTicket?.id, onTicketSelect]);
 
   useEffect(() => {
-    const unsubscribe = chatService.onNewTicket((newTicket: Ticket) => {
+    const unsubscribe = onNewTicket((newTicket: Ticket) => {
       setTickets((prevTickets) => {
         const ticketExists = prevTickets.some(
           (ticket) => ticket.id === newTicket.id

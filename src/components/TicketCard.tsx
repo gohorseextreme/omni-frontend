@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatPhoneNumber } from "@/lib/utils";
 import { Bot, Volume2, Image as ImageIcon } from "lucide-react";
 import { Ticket, TicketStatus } from "@/types/ticket";
-import { chatService } from "@/services/chat";
+import { useChat } from "@/components/ChatServiceProvider";
 import "../app/globals.css";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState, useEffect } from "react";
@@ -70,6 +70,7 @@ export function TicketCard({
   onSelect,
 }: TicketCardProps) {
   const lastMessage = ticket.ticketMessages.at(-1);
+  const { getUnreadCount } = useChat();
   const [audioDuration, setAudioDuration] = useState<string | null>(null);
 
   useEffect(() => {
@@ -261,9 +262,9 @@ export function TicketCard({
             )}
           </div>
         )}
-        {chatService.getUnreadCount(ticket.id) > 0 && (
+        {getUnreadCount(ticket.id) > 0 && (
           <span className="bg-secondary text-white rounded-full h-6 w-6 min-w-6 flex items-center justify-center text-xs font-semibold animate-pulse">
-            {chatService.getUnreadCount(ticket.id)}
+            {getUnreadCount(ticket.id)}
           </span>
         )}
       </div>
