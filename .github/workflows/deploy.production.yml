@@ -24,7 +24,20 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Build Next.js
-        run: npm run build
+        env:
+          # Condicional para escolher API URL baseada na branch
+          NEXT_PUBLIC_API_URL: ${{ github.ref == 'refs/heads/main' && secrets.NEXT_PUBLIC_API_URL_PROD || secrets.NEXT_PUBLIC_API_URL_STAGING }}
+          # Stripe - mesmas para ambos ambientes
+          NEXT_PUBLIC_STRIPE_ESSENCIAL_MONTHLY_PRICE_ID: ${{ secrets.NEXT_PUBLIC_STRIPE_ESSENCIAL_MONTHLY_PRICE_ID }}
+          NEXT_PUBLIC_STRIPE_ESSENCIAL_YEARLY_PRICE_ID: ${{ secrets.NEXT_PUBLIC_STRIPE_ESSENCIAL_YEARLY_PRICE_ID }}
+          NEXT_PUBLIC_STRIPE_PROFISSIONAL_MONTHLY_PRICE_ID: ${{ secrets.NEXT_PUBLIC_STRIPE_PROFISSIONAL_MONTHLY_PRICE_ID }}
+          NEXT_PUBLIC_STRIPE_PROFISSIONAL_YEARLY_PRICE_ID: ${{ secrets.NEXT_PUBLIC_STRIPE_PROFISSIONAL_YEARLY_PRICE_ID }}
+          NEXT_PUBLIC_MIXPANEL_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.NEXT_PUBLIC_MIXPANEL_TOKEN || '' }}
+        run: |
+          echo "=== Build Info ==="
+          echo "Branch: ${GITHUB_REF##*/}"
+          echo "API URL: $NEXT_PUBLIC_API_URL"
+          npm run build
 
       - name: Empacotar artefato
         run: |
@@ -43,8 +56,7 @@ jobs:
 
       - name: Enviar artefato e deploy
         run: |
-          # 1. Determine variables based on the branch ONCE in the runner.
-          # This part correctly identifies the branch from the push event.
+          # 1. Determine variables based on the branch
           if [ "${GITHUB_REF##*/}" == "main" ]; then
             DIR="/var/www/prod/frontend"
             APP_NAME="frontend-prod"
@@ -69,20 +81,19 @@ jobs:
           # Envia o artefato para o diretório correto
           scp artifacts/nextjs-app.tar.gz ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/nextjs-app.tar.gz
 
-          # 2. Execute the remote script, passing in the variables from the runner.
-          # Notice the heredoc is now << EOF (no quotes) to allow variable expansion.
+          # 2. Execute the remote script
           ssh ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << EOF
             set -e
                      
-            # Carrega NVM. Note the backslash before $ to ensure it's evaluated on the remote server.
+            # Carrega NVM
             export NVM_DIR="/home/ubuntu/.nvm"
             [ -s "\$NVM_DIR/nvm.sh" ] && \. "\$NVM_DIR/nvm.sh"
             [ -s "\$NVM_DIR/bash_completion" ] && \. "\$NVM_DIR/bash_completion"
                      
-            # Change to the correct directory using the variable from the runner
+            # Change to the correct directory
             cd $DIR
                      
-            # Stop the correct application using the variable from the runner
+            # Stop the correct application
             pm2 stop $APP_NAME || true
             pm2 delete $APP_NAME || true
                      

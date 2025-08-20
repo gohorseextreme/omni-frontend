@@ -68,6 +68,7 @@ export function Chat({
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
+  const [, setTicketScore] = useState(ticket.score ?? 0);
 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -78,6 +79,10 @@ export function Chat({
   const getMessageKey = (msg: TicketMessage) =>
     msg.id?.toString() ||
     `${msg.senderIdentifier}-${new Date(msg.createdAt).getTime()}-${msg.message}`;
+
+  useEffect(() => {
+    setTicketScore(ticket.score ?? 0);
+  }, [ticket.score]);
 
   useEffect(() => {
     const loadMessages = async () => {
@@ -103,13 +108,23 @@ export function Chat({
     chatService.connect();
     loadMessages();
 
-    const unsubscribe = chatService.onNewMessage((message) => {
+    const unsubscribe = chatService.onNewMessage(async (message) => {
       console.log("Chat: Nova mensagem recebida:", message);
       if (message.ticketId === ticket.id) {
         const key = getMessageKey(message);
         if (!messageKeysRef.current.has(key)) {
           messageKeysRef.current.add(key);
           setMessages((prev) => [...prev, message]);
+          try {
+            const response = await fetchApi(`/api/tickets/${ticket.id}`);
+            if (response.ok) {
+              const updated = await response.json();
+              setTicketScore(updated.score ?? 0);
+              onTicketUpdated?.();
+            }
+          } catch (err) {
+            console.error("Chat: Erro ao atualizar ticket:", err);
+          }
         }
       }
     });
@@ -124,6 +139,20 @@ export function Chat({
       // chatService.disconnect();
     };
   }, [ticket.id]);
+
+  useEffect(() => {
+    const unsubscribe = chatService.onTicketUpdate((update) => {
+      if (update.ticketId === ticket.id) {
+        if (update.score !== undefined) {
+          setTicketScore(update.score ?? 0);
+        }
+        onTicketUpdated?.();
+      }
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [ticket.id, onTicketUpdated]);
 
   // Buscar dados da equipe quando o ticket tiver areaId
   useEffect(() => {

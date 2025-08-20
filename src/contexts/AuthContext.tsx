@@ -2,7 +2,13 @@
 
 import { User, UserRole } from "@/types/users";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+} from "react";
 import { setMixpanelUser } from "@/lib/mixpanelClient";
 
 interface AuthContextType {
@@ -25,12 +31,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   const getAuthToken = (): string | null => {
-    if (typeof document === 'undefined') return null;
-    
-    const cookies = document.cookie.split(';');
-    const authCookie = cookies.find(cookie => cookie.trim().startsWith('auth_token='));
+    if (typeof document === "undefined") return null;
+
+    const cookies = document.cookie.split(";");
+    const authCookie = cookies.find((cookie) =>
+      cookie.trim().startsWith("auth_token=")
+    );
     if (!authCookie) return null;
-    const token = authCookie.split('=')[1].trim();
+    const token = authCookie.split("=")[1].trim();
     return decodeURIComponent(token);
   };
 
@@ -38,11 +46,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const handleLogout = () => {
     setUser(null);
     setLoading(false);
-    
+
     // Só redireciona se estiver em uma rota privada
     const currentPath = window.location.pathname;
-    if (currentPath.startsWith('/dashboard')) {
-      router.push('/sign-in');
+    if (currentPath.startsWith("/dashboard")) {
+      router.push("/sign-in");
     }
   };
 
@@ -56,11 +64,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        const response = await fetch('/api/auth/profile', {
+        const response = await fetch("/api/auth/profile", {
           headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
         });
 
         if (!response.ok) {
@@ -72,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(userData);
         setMixpanelUser(userData);
       } catch (err) {
-        console.error('AuthContext: Erro ao carregar dados do usuário:', err);
+        console.error("AuthContext: Erro ao carregar dados do usuário:", err);
         handleLogout();
       } finally {
         setLoading(false);
@@ -88,10 +96,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const checkToken = () => {
       const token = getAuthToken();
-      
+
       // Se tinha usuário mas não tem mais token, faz logout
       if (user && !token) {
-        console.log('AuthContext: Token removido, fazendo logout...');
+        console.log("AuthContext: Token removido, fazendo logout...");
         handleLogout();
       }
     };
@@ -104,11 +112,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       checkToken();
     };
 
-    window.addEventListener('focus', handleFocus);
+    window.addEventListener("focus", handleFocus);
 
     return () => {
       clearInterval(interval);
-      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener("focus", handleFocus);
     };
   }, [user, loading]);
 
@@ -117,21 +125,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!roles || roles.length === 0) {
       return !!user;
     }
-    
+
     // Verifica se o usuário tem uma das roles necessárias
     return !!user && roles.includes(user.role);
   };
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      loading, 
-      isAuthenticated: !!user,
-      hasRole 
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        isAuthenticated: !!user,
+        hasRole,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 }
 
-export const useAuth = () => useContext(AuthContext); 
+export const useAuth = () => useContext(AuthContext);

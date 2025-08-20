@@ -8,6 +8,7 @@ export interface WebSocketEvents {
     priority?: string;
     summary?: string;
     areaId?: number;
+    score?: number;
   };
   new_ticket: Ticket;
 }

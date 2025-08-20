@@ -12,6 +12,11 @@ export const initMixpanel = () => {
 };
 
 export const setMixpanelUser = (user) => {
+  if (!MIXPANEL_TOKEN) {
+    console.warn("Mixpanel token is missing! Check your .env file.");
+    return;
+  }
+
   if (!user) {
     console.warn("User is missing! Check your .env file.");
     return;
@@ -21,6 +26,10 @@ export const setMixpanelUser = (user) => {
 };
 
 export const setMixpanelTrack = (eventId, properties) => {
+  if (!MIXPANEL_TOKEN) {
+    console.warn("Mixpanel token is missing! Check your .env file.");
+    return;
+  }
   if (!eventId) {
     console.warn("Event ID is missing! Check your .env file.");
     return;
