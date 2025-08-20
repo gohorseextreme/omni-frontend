@@ -25,6 +25,12 @@ jobs:
 
       - name: Build Next.js
         run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.vertify.com.br/
+          NEXT_PUBLIC_STRIPE_ESSENCIAL_MONTHLY_PRICE_ID: price_1RWIw8RtDcKQ7vAiNu7UTstJ
+          NEXT_PUBLIC_STRIPE_ESSENCIAL_YEARLY_PRICE_ID: price_1RWIw8RtDcKQ7vAif0Sc2PX0
+          NEXT_PUBLIC_STRIPE_PROFISSIONAL_MONTHLY_PRICE_ID: price_1RWIxHRtDcKQ7vAineDnyjhp
+          NEXT_PUBLIC_STRIPE_PROFISSIONAL_YEARLY_PRICE_ID: price_1RWIxaRtDcKQ7vAijIPtqVPE
 
       - name: Empacotar artefato
         run: |
