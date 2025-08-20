@@ -7,7 +7,6 @@ type TicketCallback = (ticket: Ticket) => void;
 type TicketUpdateCallback = (update: WebSocketEvents["ticket_updated"]) => void;
 type ConnectCallback = () => void;
 
-
 class ChatService {
   private socket: Socket | null = null;
   private messageCallbacks: Set<MessageCallback> = new Set();
@@ -25,10 +24,23 @@ class ChatService {
       console.log("ChatService: Já foi inicializado");
       return;
     }
-    
+
     console.log("ChatService: Inicializando serviço...");
     this.isInitialized = true;
     this.connect();
+  }
+
+  getCookie(name: string): string | null {
+    if (typeof document === "undefined") {
+      return null;
+    }
+
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) {
+      return parts.pop()?.split(";").shift() || null;
+    }
+    return null;
   }
 
   connect() {
@@ -53,22 +65,22 @@ class ChatService {
     }
 
     let token: string | null = null;
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       try {
-        token = localStorage.getItem('auth_token');
+        token = this.getCookie('auth_token');
       } catch (error) {
-        console.error('ChatService: Erro ao acessar localStorage:', error);
+        console.error("ChatService: Erro ao acessar localStorage:", error);
       }
     }
 
     if (!token) {
-      console.error('ChatService: Token não encontrado');
+      console.error("ChatService: Token não encontrado");
       this.isConnecting = false;
       return;
     }
 
     this.socket = io(wsUrl, {
-      transports: ['websocket', 'polling'],
+      transports: ["websocket", "polling"],
       timeout: 20000,
       reconnection: true,
       reconnectionAttempts: 5,
@@ -89,7 +101,7 @@ class ChatService {
     });
 
     this.socket.on("new_message", (data: WebSocketEvents["new_message"]) => {
-      console.log('ChatService: Dados de nova mensagem recebidos:', data);
+      console.log("ChatService: Dados de nova mensagem recebidos:", data);
 
       // Incrementar contador de mensagens não lidas
       const currentCount = this.unreadMessages.get(data.ticketId) || 0;
@@ -105,24 +117,35 @@ class ChatService {
         senderType: data.senderType,
         messageType: data.messageType,
         senderIdentifier: data.senderIdentifier,
-        createdAt: data.createdAt
+        createdAt: data.createdAt,
       };
 
-      console.log(`ChatService: Notificando ${this.messageCallbacks.size} callbacks de mensagem`);
+      console.log(
+        `ChatService: Notificando ${this.messageCallbacks.size} callbacks de mensagem`
+      );
       this.messageCallbacks.forEach((callback) => callback(message));
     });
 
     this.socket.on("new_ticket", (data: WebSocketEvents["new_ticket"]) => {
       console.log("ChatService: Novo ticket recebido via WebSocket:", data);
-      console.log(`ChatService: Notificando ${this.newTicketCallbacks.size} callbacks de ticket`);
-      
+      console.log(
+        `ChatService: Notificando ${this.newTicketCallbacks.size} callbacks de ticket`
+      );
+
       let callbackIndex = 0;
       this.newTicketCallbacks.forEach((callback) => {
-        console.log(`ChatService: Executando callback ${callbackIndex + 1} para novo ticket`);
+        console.log(
+          `ChatService: Executando callback ${
+            callbackIndex + 1
+          } para novo ticket`
+        );
         try {
           callback(data);
         } catch (error) {
-          console.error(`ChatService: Erro ao executar callback ${callbackIndex + 1}:`, error);
+          console.error(
+            `ChatService: Erro ao executar callback ${callbackIndex + 1}:`,
+            error
+          );
         }
         callbackIndex++;
       });
@@ -136,7 +159,10 @@ class ChatService {
           try {
             callback(data);
           } catch (error) {
-            console.error("ChatService: Erro ao executar callback de atualização de ticket:", error);
+            console.error(
+              "ChatService: Erro ao executar callback de atualização de ticket:",
+              error
+            );
           }
         });
       }
@@ -171,13 +197,15 @@ class ChatService {
     if (!this.socket?.connected) {
       console.log("ChatService: Socket não conectado, tentando reconectar...");
       this.connect();
-      
+
       // Aguardar um pouco para a conexão ser estabelecida
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
 
     if (!this.socket?.connected) {
-      console.error("ChatService: Não foi possível estabelecer conexão para enviar mensagem");
+      console.error(
+        "ChatService: Não foi possível estabelecer conexão para enviar mensagem"
+      );
       return;
     }
 
@@ -189,7 +217,10 @@ class ChatService {
   }
 
   onNewMessage(callback: MessageCallback): () => void {
-    console.log("ChatService: Registrando callback para novas mensagens", callback);
+    console.log(
+      "ChatService: Registrando callback para novas mensagens",
+      callback
+    );
     this.messageCallbacks.add(callback);
     return () => {
       console.log("ChatService: Removendo callback de novas mensagens");
@@ -198,7 +229,9 @@ class ChatService {
   }
 
   onTicketUpdate(callback: TicketUpdateCallback): () => void {
-    console.log("ChatService: Registrando callback para atualizações de ticket");
+    console.log(
+      "ChatService: Registrando callback para atualizações de ticket"
+    );
     this.ticketUpdateCallbacks.add(callback);
     return () => {
       console.log("ChatService: Removendo callback de atualizações de ticket");
@@ -236,7 +269,7 @@ class ChatService {
     this.unreadCallbacks.add(callback);
     return () => this.unreadCallbacks.delete(callback);
   }
-  
+
   private notifyUnreadChange() {
     this.unreadCallbacks.forEach((callback) => callback());
   }
@@ -251,7 +284,7 @@ class ChatService {
       newTicketCallbacks: this.newTicketCallbacks.size,
       ticketUpdateCallbacks: this.ticketUpdateCallbacks.size,
       isInitialized: this.isInitialized,
-      isConnecting: this.isConnecting
+      isConnecting: this.isConnecting,
     };
   }
 }
@@ -259,6 +292,6 @@ class ChatService {
 export const chatService = new ChatService();
 
 // Inicializar automaticamente quando o módulo for carregado (apenas no browser)
-if (typeof window !== 'undefined') {
+if (typeof window !== "undefined") {
   chatService.initialize();
 }
