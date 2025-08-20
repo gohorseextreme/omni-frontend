@@ -43,7 +43,9 @@ export interface Ticket {
   createdAt: string;
   closedAt: string;
   area: Area;
-  user: User
+  user: User;
+  score?: number;
+  ratingRequestMessageId?: string;
 }
 
 export interface TicketMessage {
