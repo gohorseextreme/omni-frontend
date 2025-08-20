@@ -68,7 +68,7 @@ export function Chat({
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
-  const [ticketScore, setTicketScore] = useState(ticket.score ?? 0);
+  const [, setTicketScore] = useState(ticket.score ?? 0);
 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
