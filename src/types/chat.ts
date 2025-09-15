@@ -2,13 +2,13 @@ import { Ticket, TicketMessage } from "./ticket";
 
 export interface WebSocketEvents {
   new_message: TicketMessage;
+  new_ticket: Ticket;
   ticket_updated: {
     ticketId: number;
-    status: string;
+    companyId: number;
+    status?: string;
     priority?: string;
-    summary?: string;
-    areaId?: number;
     score?: number;
+    [key: string]: string | number | boolean | undefined;
   };
-  new_ticket: Ticket;
 }

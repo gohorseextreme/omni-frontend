@@ -14,8 +14,8 @@ import {
   Building2,
   Archive,
   Monitor,
-  Bot,
-  Workflow,
+  // Bot,
+  // Workflow,
   LogOut,
 } from "lucide-react";
 import {
@@ -62,19 +62,19 @@ const navigation = [
     href: "/dashboard/teams",
     icon: Building2,
     roles: [UserRole.ADMIN, UserRole.MANAGER],
-  },
-  {
-    name: "Agentes de IA",
-    href: "/dashboard/agents",
-    icon: Bot,
-    roles: [UserRole.ADMIN, UserRole.MANAGER],
-  },
-  {
-    name: "Fluxo de Atendimento",
-    href: "/dashboard/workflows",
-    icon: Workflow,
-    roles: [UserRole.ADMIN],
   }
+  // {
+  //   name: "Agentes de IA",
+  //   href: "/dashboard/agents",
+  //   icon: Bot,
+  //   roles: [UserRole.ADMIN, UserRole.MANAGER],
+  // },
+  // {
+  //   name: "Fluxo de Atendimento",
+  //   href: "/dashboard/workflows",
+  //   icon: Workflow,
+  //   roles: [UserRole.ADMIN],
+  // }
 ];
 
 const options = [

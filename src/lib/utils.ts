@@ -29,40 +29,35 @@ export function formatPhoneNumber(phone: string | number): string {
 }
 
 export function formatWhatsAppNumber(value: string): string {
-  // Se não começar com +55, retorna o número como veio
-  if (!value.startsWith("+55")) {
-    return value;
-  }
-
   // Remove tudo que não for número
   const numbers = value.replace(/\D/g, "");
 
-  // Se não tiver números, retorna o prefixo
+  // Se não tiver números, retorna apenas o prefixo
   if (!numbers) return "+55 ";
 
-  // Garante que começa com 55
-  const cleanNumber = numbers.startsWith("55") ? numbers : `55${numbers}`;
+  // Remove o 55 inicial se existir (será adicionado automaticamente)
+  const cleanNumber = numbers.startsWith("55") ? numbers.slice(2) : numbers;
 
-  // Formata o número
-  const match = cleanNumber.match(/^(\d{2})(\d{2})(\d{5})(\d{4})$/);
-  if (match) {
-    return `+${match[1]} (${match[2]}) ${match[3]}-${match[4]}`;
+  // Limita a 11 dígitos (DDD + número)
+  const limitedNumber = cleanNumber.slice(0, 11);
+
+  // Se não tiver nenhum dígito, retorna apenas o prefixo
+  if (!limitedNumber) return "+55 ";
+
+  // Formata progressivamente conforme o usuário digita
+  if (limitedNumber.length <= 2) {
+    return `+55 (${limitedNumber}`;
+  }
+  
+  if (limitedNumber.length <= 7) {
+    return `+55 (${limitedNumber.slice(0, 2)}) ${limitedNumber.slice(2)}`;
   }
 
-  // Retorna o número parcialmente formatado
-  if (cleanNumber.length <= 2) return `+${cleanNumber}`;
-  if (cleanNumber.length <= 4)
-    return `+${cleanNumber.slice(0, 2)} (${cleanNumber.slice(2)}`;
-  if (cleanNumber.length <= 9)
-    return `+${cleanNumber.slice(0, 2)} (${cleanNumber.slice(
-      2,
-      4
-    )}) ${cleanNumber.slice(4)}`;
+  if (limitedNumber.length <= 11) {
+    return `+55 (${limitedNumber.slice(0, 2)}) ${limitedNumber.slice(2, 7)}-${limitedNumber.slice(7)}`;
+  }
 
-  return `+${cleanNumber.slice(0, 2)} (${cleanNumber.slice(
-    2,
-    4
-  )}) ${cleanNumber.slice(4, 9)}-${cleanNumber.slice(9)}`;
+  return `+55 (${limitedNumber.slice(0, 2)}) ${limitedNumber.slice(2, 7)}-${limitedNumber.slice(7, 11)}`;
 }
 
 export function removeAllNonNumeric(value?: string): string {

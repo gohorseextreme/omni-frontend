@@ -4,8 +4,8 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { formatPhoneNumber } from "@/lib/utils";
-import { Bot, Volume2, Image as ImageIcon } from "lucide-react";
-import { Ticket, TicketStatus } from "@/types/ticket";
+import { Bot, Volume2, Image as ImageIcon, Video } from "lucide-react";
+import { Ticket, TicketStatus, TicketGroup } from "@/types/ticket";
 import { useChat } from "@/components/ChatServiceProvider";
 import "../app/globals.css";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,6 +31,13 @@ interface TicketCardProps {
   onSelect: (ticket: Ticket) => void;
 }
 
+interface TicketGroupCardProps {
+  group: TicketGroup;
+  selected: boolean;
+  highlighted: boolean;
+  onSelect: (group: TicketGroup) => void;
+}
+
 // Função para detectar se é um link de áudio da S3
 const isS3AudioUrl = (url: string): boolean => {
   return (
@@ -40,6 +47,18 @@ const isS3AudioUrl = (url: string): boolean => {
       url.includes(".m4a") ||
       url.includes(".ogg") ||
       url.includes(".webm"))
+  );
+};
+
+// Função para detectar se é um link de vídeo da S3
+const isS3VideoUrl = (url: string): boolean => {
+  return (
+    url.includes(".s3.") &&
+    (url.includes(".mp4") ||
+      url.includes(".webm") ||
+      url.includes(".mov") ||
+      url.includes(".avi") ||
+      url.includes(".mkv"))
   );
 };
 
@@ -53,6 +72,20 @@ const getAudioDuration = (audioUrl: string): Promise<number> => {
     audio.addEventListener("error", () => {
       reject(0);
     });
+  });
+};
+
+// Função para obter a duração do vídeo
+const getVideoDuration = (videoUrl: string): Promise<number> => {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    video.addEventListener("loadedmetadata", () => {
+      resolve(video.duration);
+    });
+    video.addEventListener("error", () => {
+      reject(0);
+    });
+    video.src = videoUrl;
   });
 };
 
@@ -70,8 +103,9 @@ export function TicketCard({
   onSelect,
 }: TicketCardProps) {
   const lastMessage = ticket.ticketMessages.at(-1);
-  const { getUnreadCount } = useChat();
   const [audioDuration, setAudioDuration] = useState<string | null>(null);
+  const [videoDuration, setVideoDuration] = useState<string | null>(null);
+  const [pvtVideoDuration, setPvtVideoDuration] = useState<string | null>(null);
 
   useEffect(() => {
     if (
@@ -88,6 +122,38 @@ export function TicketCard({
         });
     } else {
       setAudioDuration(null);
+    }
+
+    if (
+      lastMessage &&
+      lastMessage.messageType === "PVT" &&
+      isS3VideoUrl(lastMessage.message)
+    ) {
+      getVideoDuration(lastMessage.message)
+        .then((duration) => {
+          setPvtVideoDuration(formatDuration(duration));
+        })
+        .catch(() => {
+          setPvtVideoDuration("0:00");
+        });
+    } else {
+      setPvtVideoDuration(null);
+    }
+
+    if (
+      lastMessage &&
+      lastMessage.messageType === "VIDEO" &&
+      isS3VideoUrl(lastMessage.message)
+    ) {
+      getVideoDuration(lastMessage.message)
+        .then((duration) => {
+          setVideoDuration(formatDuration(duration));
+        })
+        .catch(() => {
+          setVideoDuration("0:00");
+        });
+    } else {
+      setVideoDuration(null);
     }
   }, [lastMessage]);
 
@@ -218,6 +284,11 @@ export function TicketCard({
               !ticket.agentId &&
               ticket.areaId ? (
               "Aberto"
+            ) : ticket.status === TicketStatus.IN_PROGRESS &&
+              !ticket.userId &&
+              !ticket.agentId &&
+              !ticket.areaId ? (
+              "Aberto"
             ) : (
               <span className="flex items-center gap-1">
                 <Bot className="h-3 w-3" />
@@ -257,15 +328,299 @@ export function TicketCard({
                 <ImageIcon className="h-4 w-4" />
                 <span>Imagem</span>
               </span>
+            ) : lastMessage.messageType === "PVT" &&
+              isS3VideoUrl(lastMessage.message) ? (
+              <span className="flex items-center gap-1">
+                <Video className="h-4 w-4" />
+                <span>Vídeo Rápido</span>
+                {pvtVideoDuration && (
+                  <span className="text-xs text-muted-foreground">
+                    ({pvtVideoDuration})
+                  </span>
+                )}
+              </span>
+            ) : lastMessage.messageType === "VIDEO" &&
+              isS3VideoUrl(lastMessage.message) ? (
+              <span className="flex items-center gap-1">
+                <Video className="h-4 w-4" />
+                <span>Vídeo</span>
+                {videoDuration && (
+                  <span className="text-xs text-muted-foreground">
+                    ({videoDuration})
+                  </span>
+                )}
+              </span>
+            ) : lastMessage.messageType === "COMMENT" ? (
+              <span className="text-gray-500 italic">
+                Comentário interno
+              </span>
             ) : (
               <span>{lastMessage.message}</span>
             )}
           </div>
         )}
-        {getUnreadCount(ticket.id) > 0 && (
-          <span className="bg-secondary text-white rounded-full h-6 w-6 min-w-6 flex items-center justify-center text-xs font-semibold animate-pulse">
-            {getUnreadCount(ticket.id)}
-          </span>
+      </div>
+    </motion.div>
+  );
+}
+
+export function TicketGroupCard({
+  group,
+  selected,
+  highlighted,
+  onSelect,
+}: TicketGroupCardProps) {
+  const lastMessage = group.lastMessage;
+  const { getUnreadCount } = useChat();
+  const [audioDuration, setAudioDuration] = useState<string | null>(null);
+  const [videoDuration, setVideoDuration] = useState<string | null>(null);
+  const [pvtVideoDuration, setPvtVideoDuration] = useState<string | null>(null);
+
+  // Calcular contagem de mensagens não lidas para todos os tickets do grupo
+  const totalUnreadCount = group.tickets.reduce((total, ticket) => {
+    return total + getUnreadCount(ticket.id);
+  }, 0);
+
+  // O ticket mais recente já deve estar ordenado como o primeiro na lista
+  const mostRecentTicket = group.tickets[0];
+  
+  const getGroupStatus = () => {
+    if (!mostRecentTicket) return TicketStatus.CLOSED;
+    
+    // Se o ticket mais recente for AI, mostrar como AI
+    if (mostRecentTicket.status === TicketStatus.AI) {
+      return TicketStatus.AI;
+    }
+    
+    // Se for IN_PROGRESS com usuário ou área, consideramos como "Em Andamento" (AI na nossa lógica de tabs)
+    if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && (mostRecentTicket.userId || mostRecentTicket.areaId)) {
+      return TicketStatus.AI;
+    }
+    
+    // Se for IN_PROGRESS sem usuário e sem área, é "Aberto"
+    if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && !mostRecentTicket.userId && !mostRecentTicket.areaId) {
+      return TicketStatus.IN_PROGRESS;
+    }
+    
+    // Se for CLOSED, é "Fechado"
+    return TicketStatus.CLOSED;
+  };
+
+  const getGroupStatusText = () => {
+    if (!mostRecentTicket) return "Fechado";
+    
+    if (mostRecentTicket.status === TicketStatus.AI) {
+      return <span className="flex items-center gap-1"><Bot className="h-3 w-3" />IA</span>;
+    }
+    
+    if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && (mostRecentTicket.userId || mostRecentTicket.areaId)) {
+      return "Em Andamento";
+    }
+    
+    if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && !mostRecentTicket.userId && !mostRecentTicket.areaId) {
+      return "Aberto";
+    }
+    
+    return "Fechado";
+  };
+
+  const groupStatus = getGroupStatus();
+
+  useEffect(() => {
+    if (
+      lastMessage &&
+      lastMessage.messageType === "AUDIO" &&
+      isS3AudioUrl(lastMessage.message)
+    ) {
+      getAudioDuration(lastMessage.message)
+        .then((duration) => {
+          setAudioDuration(formatDuration(duration));
+        })
+        .catch(() => {
+          setAudioDuration("0:00");
+        });
+    } else {
+      setAudioDuration(null);
+    }
+
+    if (
+      lastMessage &&
+      lastMessage.messageType === "PVT" &&
+      isS3VideoUrl(lastMessage.message)
+    ) {
+      getVideoDuration(lastMessage.message)
+        .then((duration) => {
+          setPvtVideoDuration(formatDuration(duration));
+        })
+        .catch(() => {
+          setPvtVideoDuration("0:00");
+        });
+    } else {
+      setPvtVideoDuration(null);
+    }
+
+    if (
+      lastMessage &&
+      lastMessage.messageType === "VIDEO" &&
+      isS3VideoUrl(lastMessage.message)
+    ) {
+      getVideoDuration(lastMessage.message)
+        .then((duration) => {
+          setVideoDuration(formatDuration(duration));
+        })
+        .catch(() => {
+          setVideoDuration("0:00");
+        });
+    } else {
+      setVideoDuration(null);
+    }
+  }, [lastMessage]);
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{
+        opacity: 1,
+        y: 0,
+        scale: highlighted ? 1.02 : 1,
+        backgroundColor: highlighted
+          ? "oklch(0.998 0.001 250)"
+          : "oklch(1 0 0)",
+      }}
+      transition={{ duration: 0.25, ease: "easeOut" }}
+      className={`w-full min-h-[100px] p-4 rounded-xl border cursor-pointer transition-all duration-200 elevated-1 hover:elevated-2 ${
+        selected
+          ? "bg-white-pure border-primary shadow-brand-orange"
+          : highlighted
+          ? "bg-white-soft border-yellow-300 shadow-lg"
+          : "bg-white-pure border-white-warm hover:border-primary"
+      }`}
+      onClick={() => onSelect(group)}
+      role="button"
+      tabIndex={0}
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <div className="relative">
+            <Image
+              src={
+                group.customer.profilePicture ||
+                `https://avatar.vercel.sh/${group.customer.name || "User"}.png`
+              }
+              alt={group.customer.name}
+              width={40}
+              height={40}
+              className="rounded-full border-2 border-white-warm"
+            />
+            <div className="absolute -bottom-1 -right-1 rounded-full bg-white-pure p-0.5">
+              <Image
+                src={socialIcons[mostRecentTicket.channel]}
+                alt={mostRecentTicket.channel}
+                width={14}
+                height={14}
+              />
+            </div>
+            {/* Indicador de mensagens não lidas */}
+            {totalUnreadCount > 0 && (
+              <div className="absolute -top-1 -left-1 bg-primary text-white rounded-full w-5 h-5 flex items-center justify-center text-xs font-semibold">
+                {totalUnreadCount}
+              </div>
+            )}
+          </div>
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-1">
+              <h3 className="font-semibold text-foreground">
+                {group.customer.name.length > 15
+                  ? group.customer.name.substring(0, 15) + "..."
+                  : group.customer.name}
+              </h3>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {formatPhoneNumber(group.customer.phone || "")}
+            </p>
+          </div>
+        </div>
+        <div className="text-xs text-muted-foreground flex flex-col gap-2 items-end">
+          {lastMessage && (
+            <span className="text-xs">
+              {new Date(lastMessage.createdAt).toLocaleString("pt-BR", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          )}
+          <Badge
+            variant={
+              groupStatus === TicketStatus.CLOSED ? "secondary" : "default"
+            }
+            className={`capitalize text-xs font-medium ${
+              groupStatus === TicketStatus.AI
+                ? "bg-primary text-white hover:opacity-90"
+                : groupStatus === TicketStatus.IN_PROGRESS
+                ? "bg-primary text-white"
+                : "bg-gray-100 text-gray-700"
+            }`}
+          >
+            {getGroupStatusText()}
+          </Badge>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-4">
+        {lastMessage && (
+          <div className="text-muted-foreground truncate flex text-xs gap-2">
+            <span className="font-medium text-foreground">
+              {lastMessage.senderName || `Omnify`}:
+            </span>{" "}
+            {lastMessage.messageType === "AUDIO" &&
+            isS3AudioUrl(lastMessage.message) ? (
+              <span className="flex items-center gap-1">
+                <Volume2 className="h-4 w-4" />
+                <span>Áudio</span>
+                {audioDuration && (
+                  <span className="text-xs text-muted-foreground">
+                    ({audioDuration})
+                  </span>
+                )}
+              </span>
+            ) : lastMessage.messageType === "IMAGE" ? (
+              <span className="flex items-center gap-1">
+                <ImageIcon className="h-4 w-4" />
+                <span>Imagem</span>
+              </span>
+            ) : lastMessage.messageType === "PVT" &&
+              isS3VideoUrl(lastMessage.message) ? (
+              <span className="flex items-center gap-1">
+                <Video className="h-4 w-4" />
+                <span>Vídeo Rápido</span>
+                {pvtVideoDuration && (
+                  <span className="text-xs text-muted-foreground">
+                    ({pvtVideoDuration})
+                  </span>
+                )}
+              </span>
+            ) : lastMessage.messageType === "VIDEO" &&
+              isS3VideoUrl(lastMessage.message) ? (
+              <span className="flex items-center gap-1">
+                <Video className="h-4 w-4" />
+                <span>Vídeo</span>
+                {videoDuration && (
+                  <span className="text-xs text-muted-foreground">
+                    ({videoDuration})
+                  </span>
+                )}
+              </span>
+            ) : lastMessage.messageType === "COMMENT" ? (
+              <span className="text-gray-500 italic">
+                Comentário interno
+              </span>
+            ) : (
+              <span>{lastMessage.message}</span>
+            )}
+          </div>
         )}
       </div>
     </motion.div>

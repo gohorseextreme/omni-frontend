@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { TicketList } from "@/components/TicketList";
 import { Chat } from "@/components/Chat";
-import { Ticket, TicketPriorityLevel, TicketStatus } from "@/types/ticket";
+import { Ticket, TicketPriorityLevel, TicketStatus, TicketGroup } from "@/types/ticket";
 import { TransferTicketDto } from "@/types/ticket";
 import { fetchApi } from "@/lib/fetchApi";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,8 +14,9 @@ import "../../globals.css";
 
 function TicketsPageContent() {
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const [selectedTicketGroup, setSelectedTicketGroup] = useState<TicketGroup | null>(null);
   const [selectedTab, setSelectedTab] = useState<TicketStatus>(
-    TicketStatus.IN_PROGRESS
+    TicketStatus.AI
   );
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const { user } = useAuth();
@@ -24,8 +25,9 @@ function TicketsPageContent() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && selectedTicket) {
+      if (event.key === "Escape" && (selectedTicket || selectedTicketGroup)) {
         setSelectedTicket(null);
+        setSelectedTicketGroup(null);
       }
     };
 
@@ -33,7 +35,18 @@ function TicketsPageContent() {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [selectedTicket]);
+  }, [selectedTicket, selectedTicketGroup]);
+
+  const handleTicketGroupSelect = (group: TicketGroup) => {
+    setSelectedTicketGroup(group);
+    // Selecionar o ticket mais recente do grupo para exibir no chat
+    const mostRecentTicket = group.tickets.reduce((latest, ticket) => {
+      const ticketDate = new Date(ticket.ticketMessages?.at(-1)?.createdAt || ticket.createdAt);
+      const latestDate = new Date(latest.ticketMessages?.at(-1)?.createdAt || latest.createdAt);
+      return ticketDate > latestDate ? ticket : latest;
+    }, group.tickets[0]);
+    setSelectedTicket(mostRecentTicket);
+  };
 
   useEffect(() => {
     const selectedTicketId = searchParams.get("selectedTicket");
@@ -120,6 +133,7 @@ function TicketsPageContent() {
       <div className="w-[400px] bg-white-soft border-r border-white-warm shadow-white-soft">
         <TicketList
           onTicketSelect={setSelectedTicket}
+          onTicketGroupSelect={handleTicketGroupSelect}
           selectedTicket={selectedTicket}
           setSelectedTab={setSelectedTab}
           selectedTab={selectedTab}
@@ -130,12 +144,14 @@ function TicketsPageContent() {
       {/* Nível 3: Área do Chat */}
       <div className="flex-1 bg-white-warm">
         {selectedTicket ? (
-          <Chat
+          <Chat 
             ticket={selectedTicket}
+            ticketGroup={selectedTicketGroup || undefined}
             handleTransferTicket={handleTransferTicket}
             onTicketUpdated={() => {
               setRefreshTrigger((prev) => prev + 1);
               setSelectedTicket(null); // Desselecionar o ticket transferido
+              setSelectedTicketGroup(null); // Desselecionar o grupo também
             }}
           />
         ) : (

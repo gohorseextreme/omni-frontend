@@ -7,9 +7,8 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { io, Socket } from "socket.io-client";
 import { Ticket, TicketMessage } from "@/types/ticket";
-import { WebSocketEvents } from "@/types/chat";
+import { websocketService } from "@/services/websocket";
 
 type MessageCallback = (message: TicketMessage) => void;
 type TicketCallback = (ticket: Ticket) => void;
@@ -18,7 +17,6 @@ type ConnectCallback = () => void;
 interface ChatContextValue {
   messages: Record<number, TicketMessage[]>;
   tickets: Record<number, Ticket>;
-  sendMessage: (ticketId: number, message: string) => Promise<void>;
   markAsRead: (ticketId: number) => void;
   getUnreadCount: (ticketId: number) => number;
   onNewMessage: (cb: MessageCallback) => () => void;
@@ -41,90 +39,94 @@ interface ChatServiceProviderProps {
 }
 
 export function ChatServiceProvider({ children }: ChatServiceProviderProps) {
-  const socketRef = useRef<Socket | null>(null);
   const messageCallbacks = useRef<Set<MessageCallback>>(new Set());
   const ticketCallbacks = useRef<Set<TicketCallback>>(new Set());
   const connectCallbacks = useRef<Set<ConnectCallback>>(new Set());
+  const isConnectedRef = useRef<boolean>(false);
 
   const [messages, setMessages] = useState<Record<number, TicketMessage[]>>({});
   const [tickets, setTickets] = useState<Record<number, Ticket>>({});
   const [unread, setUnread] = useState<Record<number, number>>({});
 
   useEffect(() => {
-    const wsUrl = process.env.NEXT_PUBLIC_API_URL;
-    if (!wsUrl || socketRef.current) return;
+    // ====================================
+    // CONECTAR AO CHATGATEWAY VIA WEBSOCKETSERVICE
+    // ====================================
+    
+    // Conectar ao WebSocket com autenticação JWT
+    websocketService.connect();
 
-    const socket = io(wsUrl, {
-      transports: ["websocket", "polling"],
-      timeout: 20000,
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000,
+    // ====================================
+    // CONFIGURAR LISTENERS DOS EVENTOS
+    // ====================================
+
+    // 📨 Escutar novas mensagens
+    const unsubscribeNewMessage = websocketService.onNewMessage((message: TicketMessage) => {
+      setMessages((prev) => {
+        const list = prev[message.ticketId] ? [...prev[message.ticketId], message] : [message];
+        return { ...prev, [message.ticketId]: list };
+      });
+
+      setTickets((prev) => {
+        const ticket = prev[message.ticketId];
+        if (ticket) {
+          return {
+            ...prev,
+            [message.ticketId]: {
+              ...ticket,
+              ticketMessages: [...ticket.ticketMessages, message],
+            },
+          };
+        }
+        return prev;
+      });
+
+      setUnread((prev) => ({
+        ...prev,
+        [message.ticketId]: (prev[message.ticketId] || 0) + 1,
+      }));
+
+      messageCallbacks.current.forEach((cb) => cb(message));
     });
 
-    socketRef.current = socket;
-
-    socket.on("connect", () => {
-      connectCallbacks.current.forEach((cb) => cb());
+    // 🎫 Escutar novos tickets
+    const unsubscribeNewTicket = websocketService.onNewTicket((ticket: Ticket) => {
+      setTickets((prev) => ({ ...prev, [ticket.id]: ticket }));
+      ticketCallbacks.current.forEach((cb) => cb(ticket));
     });
 
-    socket.on(
-      "new_message",
-      (data: WebSocketEvents["new_message"]) => {
-        const message: TicketMessage = {
-          ticketId: data.ticketId,
-          message: data.message,
-          senderName: data.senderName,
-          senderType: data.senderType,
-          messageType: data.messageType,
-          senderIdentifier: data.senderIdentifier,
-          createdAt: data.createdAt,
-        };
+    // 🔄 Escutar atualizações de tickets
+    const unsubscribeTicketUpdated = websocketService.onTicketUpdated((update) => {
+      console.log('Ticket atualizado:', update);
+      // Aqui você pode implementar lógica para atualizar o ticket na UI se necessário
+    });
 
-        setMessages((prev) => {
-          const list = prev[data.ticketId] ? [...prev[data.ticketId], message] : [message];
-          return { ...prev, [data.ticketId]: list };
-        });
-
-        setTickets((prev) => {
-          const ticket = prev[data.ticketId];
-          if (ticket) {
-            return {
-              ...prev,
-              [data.ticketId]: {
-                ...ticket,
-                ticketMessages: [...ticket.ticketMessages, message],
-              },
-            };
-          }
-          return prev;
-        });
-
-        setUnread((prev) => ({
-          ...prev,
-          [data.ticketId]: (prev[data.ticketId] || 0) + 1,
-        }));
-
-        messageCallbacks.current.forEach((cb) => cb(message));
+    // ====================================
+    // SIMULAR EVENTO DE CONEXÃO (websocketService não expõe connect diretamente)
+    // ====================================
+    const checkConnection = () => {
+      const connected = websocketService.isConnected();
+      if (connected && !isConnectedRef.current) {
+        isConnectedRef.current = true;
+        connectCallbacks.current.forEach((cb) => cb());
+      } else if (!connected && isConnectedRef.current) {
+        isConnectedRef.current = false;
       }
-    );
+    };
 
-    socket.on("new_ticket", (data: WebSocketEvents["new_ticket"]) => {
-      setTickets((prev) => ({ ...prev, [data.id]: data }));
-      ticketCallbacks.current.forEach((cb) => cb(data));
-    });
+    const connectionInterval = setInterval(checkConnection, 1000);
 
+    // ====================================
+    // CLEANUP
+    // ====================================
     return () => {
-      socket.disconnect();
-      socketRef.current = null;
+      clearInterval(connectionInterval);
+      unsubscribeNewMessage();
+      unsubscribeNewTicket();
+      unsubscribeTicketUpdated();
+      websocketService.disconnect();
     };
   }, []);
-
-  const sendMessage = async (ticketId: number, message: string) => {
-    const socket = socketRef.current;
-    if (!socket || !socket.connected) return;
-    socket.emit("send_message", { ticketId, message });
-  };
 
   const markAsRead = (ticketId: number) => {
     setUnread((prev) => ({ ...prev, [ticketId]: 0 }));
@@ -144,14 +146,13 @@ export function ChatServiceProvider({ children }: ChatServiceProviderProps) {
 
   const onConnect = (cb: ConnectCallback) => {
     connectCallbacks.current.add(cb);
-    if (socketRef.current?.connected) cb();
+    if (websocketService.isConnected()) cb();
     return () => connectCallbacks.current.delete(cb);
   };
 
   const value: ChatContextValue = {
     messages,
     tickets,
-    sendMessage,
     markAsRead,
     getUnreadCount,
     onNewMessage,
