@@ -348,6 +348,7 @@ export function TicketList({
 
   useEffect(() => {
     const unsubscribe = onNewTicket((newTicket: Ticket) => {
+      console.log("newTicket", newTicket);
       setTickets((prevTickets) => {
         const ticketExists = prevTickets.some(
           (ticket) => ticket.id === newTicket.id
