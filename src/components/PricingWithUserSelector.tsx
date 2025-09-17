@@ -16,7 +16,7 @@ const TITLE_TO_PLAN_TYPE: Record<string, string> = {
 };
 
 export const PricingWithUserSelector = ({ selectedPlan }: PricingWithUserSelectorProps) => {
-  const [userCount, setUserCount] = useState(5);
+  const [userCount, setUserCount] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const { createCheckoutSession } = useBilling();
 
@@ -67,10 +67,6 @@ export const PricingWithUserSelector = ({ selectedPlan }: PricingWithUserSelecto
             onValueChange={setUserCount}
             className="mb-2"
           />
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <span>1</span>
-            <span>20</span>
-          </div>
         </div>
       </header>
 
