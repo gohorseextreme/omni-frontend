@@ -5,10 +5,12 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
-import { Building2, Mail, Phone } from "lucide-react";
+import { Building2, Mail, Phone, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { toast } from "sonner";
 import {
   Form,
   FormControl,
@@ -37,24 +39,54 @@ const formSchema = z.object({
 });
 
 export const ContactSection = () => {
+  const [isLoading, setIsLoading] = useState(false);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       firstName: "",
       lastName: "",
       email: "",
-      subject: "Web Development",
+      subject: "account",
       message: "",
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    const { firstName, lastName, email, subject, message } = values;
-    console.log(values);
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsLoading(true);
+    
+    try {
+      const { firstName, lastName, email, subject, message } = values;
+      
+      // Preparar os dados para o Formspree
+      const formData = new FormData();
+      formData.append('firstName', firstName);
+      formData.append('lastName', lastName);
+      formData.append('email', email);
+      formData.append('subject', subject);
+      formData.append('message', message);
+      formData.append('fullName', `${firstName} ${lastName}`);
 
-    const mailToLink = `mailto:leomirandadev@gmail.com?subject=${subject}&body=Hello I am ${firstName} ${lastName}, my Email is ${email}. %0D%0A${message}`;
+      const response = await fetch('https://formspree.io/f/xwpndaqa', {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Accept': 'application/json'
+        }
+      });
 
-    window.location.href = mailToLink;
+      if (response.ok) {
+        toast.success('Mensagem enviada com sucesso! Entraremos em contato em breve.');
+        form.reset();
+      } else {
+        throw new Error('Erro ao enviar mensagem');
+      }
+    } catch (error) {
+      console.error('Erro ao enviar formulário:', error);
+      toast.error('Erro ao enviar mensagem. Tente novamente mais tarde.');
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -221,7 +253,16 @@ export const ContactSection = () => {
                   />
                 </div>
 
-                <Button className="mt-4">Enviar mensagem</Button>
+                <Button className="mt-4" type="submit" disabled={isLoading}>
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Enviando...
+                    </>
+                  ) : (
+                    'Enviar mensagem'
+                  )}
+                </Button>
               </form>
             </Form>
           </CardContent>
