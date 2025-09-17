@@ -75,6 +75,7 @@ export default function CreateAgentPage() {
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileInputPdfRef = useRef<HTMLInputElement>(null);
   const [promptDialogOpen, setPromptDialogOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState<string | null>(null);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -125,6 +126,10 @@ export default function CreateAgentPage() {
     },
   });
 
+  const handleButtonClick = () => {
+    fileInputPdfRef.current?.click();
+  };
+
   const onSubmit = async (data: CreateAgentFormData) => {
     try {
       // Preparar payload com dados do formulário e estados
@@ -169,7 +174,11 @@ export default function CreateAgentPage() {
       }
 
       if (selectedImage) {
-        await uploadTeamImage(responseData.id);
+        await uploadAgentImage(responseData.id);
+      }
+
+      if (uploadedPdfs) {
+        await uploadAgentKnowledgeBase(responseData.id);
       }
 
       setMixpanelTrack("agent_created", {
@@ -763,19 +772,18 @@ export default function CreateAgentPage() {
               </p>
 
               <input
+                ref={fileInputRef}
                 type="file"
                 multiple
                 accept=".pdf"
                 onChange={(e) => handlePdfUpload(e.target.files)}
                 className="hidden"
-                id="pdf-upload-step3"
               />
-              <label htmlFor="pdf-upload-step3">
-                <Button variant="outline" className="cursor-pointer">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Selecionar PDFs
-                </Button>
-              </label>
+
+              <Button variant="outline" onClick={handleButtonClick}>
+                <Plus className="w-4 h-4 mr-2" />
+                Selecionar PDFs
+              </Button>
 
               <p className="text-xs text-gray-500 mt-3">
                 Formatos aceitos: PDF • Tamanho máximo: 10MB por arquivo
@@ -1053,7 +1061,7 @@ export default function CreateAgentPage() {
     }
   };
 
-  const uploadTeamImage = async (teamId: number) => {
+  const uploadAgentImage = async (teamId: number) => {
     if (!selectedImage) return;
 
     const formData = new FormData();
@@ -1076,6 +1084,33 @@ export default function CreateAgentPage() {
           ? error.message
           : "Erro ao fazer upload da imagem"
       );
+    }
+  };
+
+  const uploadAgentKnowledgeBase = async (teamId: number) => {
+    if (!uploadedPdfs) return;
+
+    const formData = new FormData();
+    uploadedPdfs.forEach((pdf) => formData.append("pdfs", pdf));
+
+    try {
+      const response = await fetchApi(
+        `/api/agents/${teamId}/upload-knowledge-base`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
+
+      const responseData = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          responseData.message || "Erro ao fazer upload da base de conhecimento"
+        );
+      }
+    } catch (error) {
+      console.error("Erro ao fazer upload da base de conhecimento:", error);
     }
   };
 

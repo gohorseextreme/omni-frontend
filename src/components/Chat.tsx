@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import {
   Ticket,
   TicketMessage,
   TicketStatus,
   MessageType,
+  SenderType,
+  TicketGroup,
 } from "@/types/ticket";
-import { chatService } from "@/services/chat";
+import { useChat } from "@/components/ChatServiceProvider";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -24,6 +26,8 @@ import {
   Mic,
   Square,
   Trash2,
+  Play,
+  Pause,
 } from "lucide-react";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatPhoneNumber } from "@/lib/utils";
@@ -34,17 +38,317 @@ import { AudioWaveform } from "./AudioWaveform";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TransferTicketModal } from "./TransferTicketModal";
 import { AudioMessage } from "./AudioMessage";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Team } from "@/types/team";
 import { emojiCategories } from "@/constants/EmojiCategories.const";
 
+// Componente para botão de reação
+function ReactionButton({ 
+  messageApiId, 
+  onReactionSelect,
+  isVisible 
+}: { 
+  messageApiId?: string;
+  onReactionSelect: (messageApiId: string, emoji: string) => void;
+  isVisible: boolean;
+}) {
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+
+  if (!messageApiId || !isVisible) return null;
+
+  const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+  const handleQuickReaction = (emoji: string) => {
+    onReactionSelect(messageApiId, emoji);
+  };
+
+  return (
+    <div className="relative">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={(e) => {
+          e.stopPropagation();
+          setShowEmojiPicker(!showEmojiPicker);
+        }}
+        className="h-8 w-8 p-0 bg-white/90 hover:bg-white hover:shadow-md transition-all duration-200"
+        title="Reagir à mensagem"
+      >
+        <Smile className="h-4 w-4 text-gray-600" />
+      </Button>
+
+      {/* Quick reactions */}
+      {showEmojiPicker && (
+        <div className="absolute bottom-full right-0 mb-2 bg-white border border-gray-200 rounded-lg shadow-lg p-2 z-10">
+          <div className="flex gap-1">
+            {quickEmojis.map((emoji, index) => (
+              <button
+                key={index}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleQuickReaction(emoji);
+                  setShowEmojiPicker(false);
+                }}
+                className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 rounded-md transition-colors text-lg"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Componente para exibir reações de uma mensagem
+function MessageReactions({ 
+  reactions
+}: { 
+  reactions: TicketMessage[]; 
+}) {
+  if (!reactions || reactions.length === 0) return null;
+
+  // Agrupar reações por emoji
+  const groupedReactions = reactions.reduce((acc, reaction) => {
+    const emoji = reaction.message;
+    if (!acc[emoji]) {
+      acc[emoji] = {
+        emoji,
+        count: 0,
+        senders: []
+      };
+    }
+    acc[emoji].count++;
+    acc[emoji].senders.push({
+      senderType: reaction.senderType,
+      senderName: reaction.senderName,
+      senderIdentifier: reaction.senderIdentifier
+    });
+    return acc;
+  }, {} as Record<string, {
+    emoji: string;
+    count: number;
+    senders: Array<{
+      senderType: string;
+      senderName?: string;
+      senderIdentifier: string;
+    }>;
+  }>);
+
+  return (
+    <div className="flex flex-wrap gap-1 mt-1 mb-1">
+      {Object.values(groupedReactions).map((reactionGroup, index) => (
+        <div
+          key={index}
+          className="inline-flex items-center gap-0.5 cursor-pointer"
+          title={`${reactionGroup.emoji} - ${reactionGroup.senders.map(s => s.senderName || s.senderIdentifier).join(', ')}`}
+        >
+          <span className="text-lg leading-none">{reactionGroup.emoji}</span>
+          {reactionGroup.count > 1 && (
+            <span className="text-gray-500 font-medium text-xs leading-none">
+              {reactionGroup.count}
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Componente de separação entre tickets
+function TicketSeparator({ ticketId, createdAt }: { ticketId: number; createdAt: string }) {
+  return (
+    <div className="flex justify-center my-8">
+      <div className="relative">
+        {/* Linha divisória */}
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-blue-200"></div>
+        </div>
+        {/* Card do separador */}
+        <div className="relative flex justify-center">
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 px-6 py-4 rounded-xl border border-blue-200 shadow-sm">
+            <div className="text-center">
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                <p className="text-sm font-semibold text-blue-800">
+                  🎫 Novo Atendimento
+                </p>
+                <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+              </div>
+              <p className="text-xs text-blue-600 font-medium">
+                Ticket #{ticketId} • {new Date(createdAt).toLocaleString("pt-BR", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface PVTVideoMessageProps {
+  videoUrl: string;
+  senderType: string;
+  createdAt: Date;
+}
+
+function PVTVideoMessage({ videoUrl, senderType, createdAt }: PVTVideoMessageProps) {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const formatDate = (date: Date | string) => {
+    const parsedDate = typeof date === "string" ? new Date(date) : date;
+    return parsedDate.toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const handlePlayPause = () => {
+    if (videoRef.current) {
+      if (isPlaying) {
+        videoRef.current.pause();
+      } else {
+        videoRef.current.play();
+      }
+      setIsPlaying(!isPlaying);
+    }
+  };
+
+  const handleVideoEnded = () => {
+    setIsPlaying(false);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="relative">
+        <video
+          ref={videoRef}
+          src={videoUrl}
+          className="w-32 h-32 rounded-full object-cover"
+          onEnded={handleVideoEnded}
+          playsInline
+          muted={false}
+        />
+        <div 
+          className="absolute inset-0 flex items-center justify-center cursor-pointer"
+          onClick={handlePlayPause}
+        >
+          <div className="bg-black/50 rounded-full p-2 hover:bg-black/70 transition-colors">
+            {isPlaying ? (
+              <Pause className="h-6 w-6 text-white" />
+            ) : (
+              <Play className="h-6 w-6 text-white ml-1" />
+            )}
+          </div>
+        </div>
+      </div>
+      <p
+        className={`text-xs ${
+          senderType === "AI" ||
+          senderType === "USER" ||
+          senderType === "OMNIFY"
+            ? "text-white/70"
+            : "text-muted-foreground"
+        }`}
+      >
+        {formatDate(createdAt)}
+      </p>
+    </div>
+  );
+}
+
+interface VideoMessageProps {
+  videoUrl: string;
+  senderType: string;
+  createdAt: Date;
+}
+
+function VideoMessage({ videoUrl, senderType, createdAt }: VideoMessageProps) {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const formatDate = (date: Date | string) => {
+    const parsedDate = typeof date === "string" ? new Date(date) : date;
+    return parsedDate.toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  return (
+    <>
+      <div className="space-y-2">
+        <div 
+          className="relative cursor-pointer group"
+          onClick={() => setIsModalOpen(true)}
+        >
+          <video
+            className="w-64 h-36 rounded-lg object-cover"
+            preload="metadata"
+          >
+            <source src={videoUrl} type="video/mp4" />
+          </video>
+          <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg group-hover:bg-black/50 transition-colors">
+            <div className="bg-white/90 rounded-full p-3 group-hover:bg-white transition-colors">
+              <Play className="h-6 w-6 text-black ml-1" />
+            </div>
+          </div>
+        </div>
+        <p
+          className={`text-xs ${
+            senderType === "AI" ||
+            senderType === "USER" ||
+            senderType === "OMNIFY"
+              ? "text-white/70"
+              : "text-muted-foreground"
+          }`}
+        >
+          {formatDate(createdAt)}
+        </p>
+      </div>
+
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-auto h-auto p-0 border-0 bg-black/95 [&>button]:hidden">
+          <div className="relative flex items-center justify-center">
+            <button
+              onClick={() => setIsModalOpen(false)}
+              className="absolute top-4 right-4 z-10 bg-black/50 hover:bg-black/70 rounded-full p-2 transition-colors"
+            >
+              <X className="h-6 w-6 text-white" />
+            </button>
+            <video
+              ref={videoRef}
+              src={videoUrl}
+              className="max-w-[95vw] max-h-[95vh] w-auto h-auto"
+              controls
+              autoPlay
+              playsInline
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 interface ChatProps {
-  ticket: Ticket;
+  ticket?: Ticket;
+  ticketGroup?: TicketGroup;
   handleTransferTicket: (status: TicketStatus) => Promise<void>;
   onTicketUpdated?: () => void;
 }
 
 export function Chat({
   ticket,
+  ticketGroup,
   handleTransferTicket,
   onTicketUpdated,
 }: ChatProps) {
@@ -68,98 +372,153 @@ export function Chat({
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
-  const [, setTicketScore] = useState(ticket.score ?? 0);
+  const [hoveredMessageIndex, setHoveredMessageIndex] = useState<number | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { onNewMessage, markAsRead, onConnect, getUnreadCount } = useChat();
+  
+  // Usar ref para evitar dependências infinitas
+  const chatFunctionsRef = useRef({ onNewMessage, markAsRead, onConnect });
+  chatFunctionsRef.current = { onNewMessage, markAsRead, onConnect };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const messageKeysRef = useRef<Set<string>>(new Set());
   const getMessageKey = (msg: TicketMessage) =>
+    msg.apiId || 
     msg.id?.toString() ||
-    `${msg.senderIdentifier}-${new Date(msg.createdAt).getTime()}-${msg.message}`;
+    `${msg.senderIdentifier}-${new Date(msg.createdAt).getTime()}-${
+      msg.message
+    }-${msg.messageType}`;
 
-  useEffect(() => {
-    setTicketScore(ticket.score ?? 0);
-  }, [ticket.score]);
+  // Usar o ticket passado diretamente ou o mais recente do grupo
+  const currentTicket = ticket || (ticketGroup ? ticketGroup.tickets.reduce((latest, t) => {
+    const tDate = new Date(t.ticketMessages?.at(-1)?.createdAt || t.createdAt);
+    const latestDate = new Date(latest.ticketMessages?.at(-1)?.createdAt || latest.createdAt);
+    return tDate > latestDate ? t : latest;
+  }, ticketGroup.tickets[0]) : null);
 
-  useEffect(() => {
-    const loadMessages = async () => {
-      try {
-        setIsLoadingInitial(true);
-        setError(null);
-        const response = await fetchApi(`/api/tickets/${ticket.id}/messages`);
-        const loadedMessages = await response.json();
-        messageKeysRef.current = new Set(
-          loadedMessages.map((m: TicketMessage) => getMessageKey(m))
+  // Criar uma string estável dos IDs dos tickets para usar como dependência
+  const ticketIds = useMemo(() => {
+    if (ticketGroup) {
+      return ticketGroup.tickets.map(t => t.id).sort().join(',');
+    }
+    return ticket?.id?.toString() || '';
+  }, [ticketGroup, ticket?.id]);
+
+  const loadMessages = useCallback(async () => {
+    if (!currentTicket) return;
+    
+    try {
+      setIsLoadingInitial(true);
+      setError(null);
+      
+      let allMessages: (TicketMessage & { ticketId: number })[] = [];
+      
+      if (ticketGroup) {
+        // Carregar mensagens de todos os tickets do grupo
+        const ticketMessages = await Promise.all(
+          ticketGroup.tickets.map(async (ticketItem) => {
+            const response = await fetchApi(`/api/tickets/${ticketItem.id}/messages`);
+            const messages = await response.json();
+            return messages.map((msg: TicketMessage) => ({
+              ...msg,
+              ticketId: Number(ticketItem.id),
+            }));
+          })
         );
-        setMessages(loadedMessages);
-        chatService.markAsRead(ticket.id);
-      } catch (error) {
-        console.error("Chat: Erro ao carregar mensagens:", error);
-        setError("Não foi possível carregar as mensagens. Tente novamente.");
-      } finally {
-        setIsLoadingInitial(false);
+        
+        allMessages = ticketMessages.flat();
+        
+        // Marcar todos os tickets como lidos
+        ticketGroup.tickets.forEach(ticketItem => chatFunctionsRef.current.markAsRead(ticketItem.id));
+      } else {
+        // Carregar mensagens apenas do ticket atual
+        const response = await fetchApi(`/api/tickets/${currentTicket.id}/messages`);
+        const loadedMessages = await response.json();
+        allMessages = loadedMessages.map((msg: TicketMessage) => ({
+          ...msg,
+          ticketId: Number(currentTicket.id),
+        }));
+        chatFunctionsRef.current.markAsRead(currentTicket.id);
       }
-    };
+      
+      // Ordenar mensagens por data
+      allMessages.sort((a, b) => 
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+      
+      
+      messageKeysRef.current = new Set(
+        allMessages.map((m) => getMessageKey(m))
+      );
+      setMessages(allMessages);
+    } catch (error) {
+      console.error("Chat: Erro ao carregar mensagens:", error);
+      setError("Não foi possível carregar as mensagens. Tente novamente.");
+    } finally {
+      setIsLoadingInitial(false);
+    }
+  }, [ticketIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
     messageKeysRef.current.clear();
-    chatService.connect();
     loadMessages();
 
-    const unsubscribe = chatService.onNewMessage(async (message) => {
+    const unsubscribe = chatFunctionsRef.current.onNewMessage((message) => {
       console.log("Chat: Nova mensagem recebida:", message);
-      if (message.ticketId === ticket.id) {
+      // Verificar se a mensagem pertence ao ticket atual ou qualquer ticket do grupo
+      const belongsToTickets = ticketGroup 
+        ? ticketGroup.tickets.some(t => t.id === message.ticketId)
+        : currentTicket && message.ticketId === currentTicket.id;
+        
+      if (belongsToTickets) {
         const key = getMessageKey(message);
         if (!messageKeysRef.current.has(key)) {
           messageKeysRef.current.add(key);
-          setMessages((prev) => [...prev, message]);
-          try {
-            const response = await fetchApi(`/api/tickets/${ticket.id}`);
-            if (response.ok) {
-              const updated = await response.json();
-              setTicketScore(updated.score ?? 0);
-              onTicketUpdated?.();
+          // Garantir que a mensagem tenha o ticketId correto (sempre como number)
+          const messageWithTicketId = {
+            ...message,
+            ticketId: Number(message.ticketId || currentTicket!.id)
+          };
+          
+          
+          setMessages((prev) => {
+            // Se for uma reação, verificar se já existe uma reação temporária e removê-la
+            if (message.messageType === MessageType.REACTION && message.reactingTo) {
+              const filteredPrev = prev.filter(existingMsg => 
+                !(existingMsg.messageType === MessageType.REACTION &&
+                  existingMsg.reactingTo === message.reactingTo &&
+                  existingMsg.message === message.message &&
+                  existingMsg.senderType === message.senderType &&
+                  existingMsg.apiId?.startsWith('temp-reaction-'))
+              );
+              return [...filteredPrev, messageWithTicketId];
             }
-          } catch (err) {
-            console.error("Chat: Erro ao atualizar ticket:", err);
-          }
+            return [...prev, messageWithTicketId];
+          });
         }
       }
     });
 
-    const unsubscribeConnect = chatService.onConnect(() => {
+    const unsubscribeConnect = chatFunctionsRef.current.onConnect(() => {
       loadMessages();
     });
 
     return () => {
       unsubscribe();
       unsubscribeConnect();
-      // chatService.disconnect();
     };
-  }, [ticket.id]);
-
-  useEffect(() => {
-    const unsubscribe = chatService.onTicketUpdate((update) => {
-      if (update.ticketId === ticket.id) {
-        if (update.score !== undefined) {
-          setTicketScore(update.score ?? 0);
-        }
-        onTicketUpdated?.();
-      }
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, [ticket.id, onTicketUpdated]);
+  }, [loadMessages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Buscar dados da equipe quando o ticket tiver areaId
   useEffect(() => {
+    if (!currentTicket) return;
     const loadTeamData = async () => {
-      if (ticket.areaId) {
+      if (currentTicket.areaId) {
         try {
-          const response = await fetchApi(`/api/teams/${ticket.areaId}`);
+          const response = await fetchApi(`/api/teams/${currentTicket.areaId}`);
           if (response.ok) {
             const team = await response.json();
             setTeamData(team);
@@ -171,15 +530,17 @@ export function Chat({
     };
 
     loadTeamData();
-  }, [ticket.areaId]);
+  }, [currentTicket?.areaId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (!currentTicket) return;
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages]);
+  }, [messages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (!currentTicket) return;
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Element;
       if (!target.closest(".options-menu")) {
@@ -192,7 +553,7 @@ export function Chat({
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,7 +562,7 @@ export function Chat({
     try {
       setIsSendingMessage(true);
       setError(null);
-      const response = await fetchApi(`/api/tickets/${ticket.id}/messages`, {
+      const response = await fetchApi(`/api/tickets/${currentTicket!.id}/messages`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -215,9 +576,16 @@ export function Chat({
       const key = getMessageKey(newMessageData);
       if (!messageKeysRef.current.has(key)) {
         messageKeysRef.current.add(key);
-        setMessages((prev) => [...prev, newMessageData]);
+        // Garantir que a mensagem tenha o ticketId correto (sempre como number)
+        const messageWithTicketId = {
+          ...newMessageData,
+          ticketId: Number(newMessageData.ticketId || currentTicket!.id)
+        };
+        
+        
+        setMessages((prev) => [...prev, messageWithTicketId]);
       }
-      chatService.markAsRead(ticket.id);
+      chatFunctionsRef.current.markAsRead(currentTicket!.id);
       setNewMessage("");
     } catch (error) {
       console.error("Chat: Erro ao enviar mensagem:", error);
@@ -279,7 +647,7 @@ export function Chat({
       formData.append("image", file);
 
       const response = await fetchApi(
-        `/api/tickets/${ticket.id}/messages/upload-image`,
+        `/api/tickets/${currentTicket!.id}/messages/upload-image`,
         {
           method: "POST",
           body: formData,
@@ -287,9 +655,15 @@ export function Chat({
       );
 
       const newMessageData = await response.json();
-      setMessages((prev) => [...prev, newMessageData]);
-      chatService.sendMessage(ticket.id, newMessageData);
-      chatService.markAsRead(ticket.id);
+      // Garantir que a mensagem tenha o ticketId correto (sempre como number)
+      const messageWithTicketId = {
+        ...newMessageData,
+        ticketId: Number(newMessageData.ticketId || currentTicket!.id)
+      };
+      setMessages((prev) => [...prev, messageWithTicketId]);
+      // notify other listeners via socket
+      // provider already handles socket emission
+      chatFunctionsRef.current.markAsRead(currentTicket!.id);
     } catch (error) {
       console.error("Erro ao enviar imagem:", error);
       setError("Não foi possível enviar a imagem. Tente novamente.");
@@ -384,7 +758,7 @@ export function Chat({
       formData.append("audio", audioBlob, "audio.webm");
 
       const response = await fetchApi(
-        `/api/tickets/${ticket.id}/messages/upload-audio`,
+        `/api/tickets/${currentTicket!.id}/messages/upload-audio`,
         {
           method: "POST",
           body: formData,
@@ -395,9 +769,14 @@ export function Chat({
       const key = getMessageKey(newMessageData);
       if (!messageKeysRef.current.has(key)) {
         messageKeysRef.current.add(key);
-        setMessages((prev) => [...prev, newMessageData]);
+        // Garantir que a mensagem tenha o ticketId correto (sempre como number)
+        const messageWithTicketId = {
+          ...newMessageData,
+          ticketId: Number(newMessageData.ticketId || currentTicket!.id)
+        };
+        setMessages((prev) => [...prev, messageWithTicketId]);
       }
-      chatService.markAsRead(ticket.id);
+      chatFunctionsRef.current.markAsRead(currentTicket!.id);
 
       // Limpar estado de gravação
       setAudioBlob(null);
@@ -414,6 +793,50 @@ export function Chat({
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
+  };
+
+  // Função para enviar reação
+  const handleSendReaction = async (messageApiId: string, emoji: string) => {
+    if (!currentTicket) return;
+
+    try {
+      const response = await fetchApi(`/api/tickets/${currentTicket.id}/reactions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messageApiId,
+          reaction: emoji,
+          customerPhone: currentTicket.customer.phone,
+        }),
+      });
+
+      // Se a reação foi enviada com sucesso (201), atualizar estado em tempo real
+      if (response.status === 201) {
+        const tempReactionMessage: TicketMessage = {
+          id: Date.now(), // ID temporário
+          apiId: `temp-reaction-${Date.now()}`,
+          senderIdentifier: "USER",
+          ticketId: currentTicket.id,
+          message: emoji,
+          messageType: MessageType.REACTION,
+          senderType: SenderType.USER,
+          createdAt: new Date(),
+          reactingTo: messageApiId,
+        };
+
+        // Adicionar a reação temporária ao estado
+        const key = getMessageKey(tempReactionMessage);
+        if (!messageKeysRef.current.has(key)) {
+          messageKeysRef.current.add(key);
+          setMessages((prev) => [...prev, tempReactionMessage]);
+        }
+      }
+    } catch (error) {
+      console.error("Erro ao enviar reação:", error);
+      setError("Não foi possível enviar a reação. Tente novamente.");
+    }
   };
 
   const MessageSkeleton = ({
@@ -476,11 +899,43 @@ export function Chat({
     const color =
       message.senderType === "AI" || message.senderType === "OMNIFY"
         ? "bg-gradient-to-r from-purple-500 to-purple-600 text-white"
-        : message.senderType === "USER"
+        : message.senderType === SenderType.USER
         ? "bg-gradient-to-r from-primary to-purple-600 text-white"
         : "bg-white-pure border border-white-warm";
     return `${base} ${color} ${padding}`;
   };
+
+  // Processar reações - separar mensagens normais das reações
+  const { regularMessages, reactionsByMessageId } = useMemo(() => {
+    const regular: TicketMessage[] = [];
+    const reactions: Record<string, TicketMessage[]> = {};
+
+    messages.forEach(message => {
+      if (message.messageType === MessageType.REACTION && message.reactingTo) {
+        if (!reactions[message.reactingTo]) {
+          reactions[message.reactingTo] = [];
+        }
+        reactions[message.reactingTo].push(message);
+      } else {
+        regular.push(message);
+      }
+    });
+
+    return {
+      regularMessages: regular,
+      reactionsByMessageId: reactions
+    };
+  }, [messages]);
+
+  // Verificar se o atendimento está ativo para mostrar botões de reação
+  const isTicketActive = currentTicket && (
+    currentTicket.status === TicketStatus.IN_PROGRESS || 
+    currentTicket.status === TicketStatus.AI
+  );
+
+  if (!currentTicket) {
+    return <div>Nenhum ticket selecionado</div>;
+  }
 
   return (
     <div className="flex flex-col h-full bg-white-warm">
@@ -493,10 +948,10 @@ export function Chat({
           <div className="relative">
             <Image
               src={
-                ticket.customer.profilePicture ||
-                `https://avatar.vercel.sh/${ticket.customer.name || "User"}.png`
+                currentTicket.customer.profilePicture ||
+                `https://avatar.vercel.sh/${currentTicket.customer.name || "User"}.png`
               }
-              alt={ticket.customer.name}
+              alt={currentTicket.customer.name}
               width={40}
               height={40}
               className="rounded-full border-2 border-white-warm"
@@ -505,17 +960,17 @@ export function Chat({
           </div>
           <div>
             <h2 className="text-lg font-semibold bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
-              {ticket.customer.name}
+              {currentTicket.customer.name}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {formatPhoneNumber(ticket.customer.phone || "")}
+              {formatPhoneNumber(currentTicket.customer.phone || "")}
             </p>
           </div>
         </div>
-        {chatService.getUnreadCount(ticket.id) > 0 && (
+        {(ticketGroup ? ticketGroup.tickets.reduce((total, t) => total + getUnreadCount(t.id), 0) : getUnreadCount(currentTicket.id)) > 0 && (
           <div className="ml-auto p-4 flex items-center">
-            <span className="bg-secondary text-white rounded-full px-3 py-1 text-xs font-medium">
-              {chatService.getUnreadCount(ticket.id)} nova(s)
+            <span className="bg-primary text-white rounded-full px-3 py-1 text-xs font-medium">
+              {(ticketGroup ? ticketGroup.tickets.reduce((total, t) => total + getUnreadCount(t.id), 0) : getUnreadCount(currentTicket.id))} nova(s)
             </span>
           </div>
         )}
@@ -526,10 +981,13 @@ export function Chat({
           >
             Transferir Atendimento
           </Button>
-          {((ticket.status === TicketStatus.IN_PROGRESS &&
-            !ticket.userId &&
-            ticket.areaId) ||
-            ticket.status === TicketStatus.AI) && (
+          {((currentTicket.status === TicketStatus.IN_PROGRESS &&
+            !currentTicket.userId &&
+            currentTicket.areaId) ||
+            (currentTicket.status === TicketStatus.IN_PROGRESS &&
+              !currentTicket.userId &&
+              !currentTicket.areaId) ||
+            currentTicket.status === TicketStatus.AI) && (
             <Button
               onClick={() => handleTransferTicket(TicketStatus.IN_PROGRESS)}
               className="bg-primary"
@@ -537,8 +995,8 @@ export function Chat({
               Atender Cliente
             </Button>
           )}
-          {(ticket.status === TicketStatus.IN_PROGRESS ||
-            ticket.status === TicketStatus.AI) && (
+          {(currentTicket.status === TicketStatus.IN_PROGRESS ||
+            currentTicket.status === TicketStatus.AI) && (
             <Button
               onClick={() => handleTransferTicket(TicketStatus.CLOSED)}
               className="gradient-brand"
@@ -546,7 +1004,7 @@ export function Chat({
               Finalizar Atendimento
             </Button>
           )}
-          {ticket.status === TicketStatus.CLOSED && (
+          {currentTicket.status === TicketStatus.CLOSED && (
             <Button
               onClick={() => handleTransferTicket(TicketStatus.IN_PROGRESS)}
               className="gradient-brand"
@@ -555,8 +1013,6 @@ export function Chat({
             </Button>
           )}
         </div>
-
-
       </div>
 
       {/* Nível 3: Área de mensagens */}
@@ -585,131 +1041,234 @@ export function Chat({
           </div>
         ) : (
           <div className="space-y-4">
-            {messages.map((message, index) => (
-              <div
-                ref={scrollRef}
-                key={index}
-                className={`flex ${
-                  message.senderType === "AI" ||
-                  message.senderType === "USER" ||
-                  message.senderType === "OMNIFY"
-                    ? "justify-end"
-                    : "justify-start"
-                }`}
-              >
-                <div
-                  className={`flex items-end gap-2 max-w-[70%] ${
-                    message.senderType === "AI" ||
-                    message.senderType === "USER" ||
-                    message.senderType === "OMNIFY"
-                      ? "flex-row-reverse"
-                      : "flex-row"
-                  }`}
-                >
-                  {/* Avatar do remetente */}
-                  <div
-                    className={`w-8 h-8 min-w-8 rounded-full flex items-center justify-center text-white text-xs font-semibold ${
-                      message.senderType === "AI" ||
-                      message.senderType === "OMNIFY"
-                        ? "bg-gradient-to-r from-purple-500 to-purple-600"
-                        : message.senderType === "USER"
-                        ? "bg-gradient-to-r from-primary to-secondary"
-                        : "bg-gradient-to-r from-gray-400 to-gray-500"
-                    }`}
-                  >
-                    {message.senderType === "AI" ||
-                    message.senderType === "OMNIFY" ? (
-                      <Bot className="w-4 h-4" />
-                    ) : message.senderType === "USER" ? (
-                      <User className="w-4 h-4" />
-                    ) : (
-                      <Image
-                        width={32}
-                        height={32}
-                        className="rounded-full"
-                        src={
-                          ticket.customer.profilePicture ||
-                          `https://avatar.vercel.sh/${
-                            ticket.customer.name || "User"
-                          }.png`
-                        }
-                        alt={ticket.customer.name}
-                      />
-                    )}
-                  </div>
-
-                  {/* Mensagem */}
-                  <div className="flex-1 max-w-md">
-                    <div className={getMessageStyles(message)}>
-                      {message.messageType === "AUDIO" ? (
-                        <div className="space-y-2">
-                          <AudioMessage
-                            audioUrl={message.message}
-                            variant={
-                              message.senderType === "AI" ||
-                              message.senderType === "OMNIFY"
-                                ? "ai"
-                                : message.senderType === "USER"
-                                ? "user"
-                                : "default"
-                            }
-                          />
-                          <p
-                            className={`text-xs ${
-                              message.senderType === "AI" ||
-                              message.senderType === "USER" ||
-                              message.senderType === "OMNIFY"
-                                ? "text-white/70"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            {formatDate(message.createdAt)}
-                          </p>
-                        </div>
-                      ) : message.messageType === "IMAGE" ? (
-                        <div className="space-y-2">
-                          <Image
-                            src={message.message || "/placeholder.svg"}
-                            alt="Imagem enviada"
-                            width={250}
-                            height={150}
-                            className="rounded-lg w-full h-auto object-cover"
-                          />
-                          <p
-                            className={`text-xs ${
-                              message.senderType === "AI" ||
-                              message.senderType === "USER" ||
-                              message.senderType === "OMNIFY"
-                                ? "text-white/70"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            {formatDate(message.createdAt)}
-                          </p>
-                        </div>
-                      ) : (
-                        <>
-                          <p className="text-sm leading-relaxed">
-                            {message.message}
-                          </p>
-                          <p
-                            className={`text-xs mt-2 ${
-                              message.senderType === "AI" ||
-                              message.senderType === "USER" ||
-                              message.senderType === "OMNIFY"
-                                ? "text-white/70"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            {formatDate(message.createdAt)}
-                          </p>
-                        </>
-                      )}
+            {regularMessages.map((message, index) => {
+              // Verificar se precisa exibir separador de ticket
+              const currentMessage = message as TicketMessage & { ticketId: number };
+              const previousMessage = index > 0 ? (regularMessages[index - 1] as TicketMessage & { ticketId: number }) : null;
+              
+              
+              // Lógica para separador: NUNCA mostrar se há apenas um ticket
+              let showSeparator = false;
+              
+              // Regra absoluta: se não há ticketGroup OU há apenas 1 ticket, NUNCA mostrar separador
+              if (!ticketGroup || !ticketGroup.tickets || ticketGroup.tickets.length <= 1) {
+                showSeparator = false;
+              } else if (index > 0) {
+                // Só verificar separador se há múltiplos tickets
+                const currentTicketId = currentMessage.ticketId;
+                const previousTicketId = previousMessage?.ticketId;
+                
+                // Converter ambos para string para evitar problema de tipos (number vs string)
+                const currentId = String(currentTicketId);
+                const previousId = String(previousTicketId);
+                
+                if (currentTicketId && previousTicketId && currentId !== previousId) {
+                  showSeparator = true;
+                }
+              }
+              
+              return (
+                <React.Fragment key={index}>
+                  {showSeparator && (
+                    <TicketSeparator 
+                      ticketId={currentMessage.ticketId} 
+                      createdAt={ticketGroup?.tickets.find(t => t.id === currentMessage.ticketId)?.createdAt || message.createdAt.toString()}
+                    />
+                  )}
+                  {message.messageType === "COMMENT" ? (
+                    // Comentário centralizado
+                    <div
+                      ref={scrollRef}
+                      className="flex justify-center"
+                    >
+                      <div className="max-w-md mx-auto px-4 py-2 bg-gray-100 rounded-lg border border-gray-200">
+                        <p className="text-sm text-gray-600 text-center leading-relaxed">
+                          {message.message}
+                        </p>
+                        <p className="text-xs text-gray-400 text-center mt-1">
+                          {formatDate(message.createdAt)}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </div>
-            ))}
+                  ) : (
+                    // Mensagem normal
+                    <div
+                      ref={scrollRef}
+                      className={`flex ${
+                          message.senderType === SenderType.AI ||
+                          message.senderType === SenderType.USER ||
+                          message.senderType === SenderType.OMNIFY
+                            ? "justify-end"
+                            : "justify-start"
+                        } group relative`}
+                        onMouseEnter={() => setHoveredMessageIndex(index)}
+                        onMouseLeave={() => setHoveredMessageIndex(null)}
+                      >
+                      <div
+                        className={`flex items-end gap-2 max-w-[70%] relative ${
+                          message.senderType === SenderType.AI ||
+                          message.senderType === SenderType.USER ||
+                          message.senderType === SenderType.OMNIFY
+                            ? "flex-row-reverse"
+                            : "flex-row"
+                        }`}
+                      >
+                        {/* Avatar do remetente */}
+                        <div
+                          className={`w-8 h-8 min-w-8 rounded-full flex items-center justify-center text-white text-xs font-semibold ${
+                            message.senderType === SenderType.AI ||
+                            message.senderType === SenderType.OMNIFY
+                              ? "bg-gradient-to-r from-purple-500 to-purple-600"
+                              : message.senderType === SenderType.USER
+                              ? "bg-gradient-to-r from-primary to-secondary"
+                              : "bg-gradient-to-r from-gray-400 to-gray-500"
+                          }`}
+                        >
+                          {message.senderType === "AI" ||
+                          message.senderType === "OMNIFY" ? (
+                            <Bot className="w-4 h-4" />
+                          ) : message.senderType === SenderType.USER ? (
+                            <User className="w-4 h-4" />
+                          ) : (
+                            <Image
+                              width={32}
+                              height={32}
+                              className="rounded-full"
+                              src={
+                                currentTicket.customer.profilePicture ||
+                                `https://avatar.vercel.sh/${
+                                  currentTicket.customer.name || "User"
+                                }.png`
+                              }
+                              alt={currentTicket.customer.name}
+                            />
+                          )}
+                        </div>
+
+                        {/* Mensagem */}
+                        <div className="flex-1 max-w-md">
+                          <div className={getMessageStyles(message)}>
+                            {message.messageType === "AUDIO" ? (
+                              <div className="space-y-2">
+                                <AudioMessage
+                                  audioUrl={message.message}
+                                  variant={
+                                    message.senderType === "AI" ||
+                                    message.senderType === "OMNIFY"
+                                      ? "ai"
+                                      : message.senderType === SenderType.USER
+                                      ? "user"
+                                      : "default"
+                                  }
+                                />
+                                <p
+                                  className={`text-xs ${
+                                    message.senderType === "AI" ||
+                                    message.senderType === SenderType.USER ||
+                                    message.senderType === "OMNIFY"
+                                      ? "text-white/70"
+                                      : "text-muted-foreground"
+                                  }`}
+                                >
+                                  {formatDate(message.createdAt)}
+                                </p>
+                              </div>
+                            ) : message.messageType === "IMAGE" ? (
+                              <div className="space-y-2">
+                                <Image
+                                  src={message.message || "/placeholder.svg"}
+                                  alt="Imagem enviada"
+                                  width={250}
+                                  height={150}
+                                  className="rounded-lg w-full h-auto object-cover"
+                                />
+                                <p
+                                  className={`text-xs ${
+                                    message.senderType === "AI" ||
+                                    message.senderType === SenderType.USER ||
+                                    message.senderType === "OMNIFY"
+                                      ? "text-white/70"
+                                      : "text-muted-foreground"
+                                  }`}
+                                >
+                                  {formatDate(message.createdAt)}
+                                </p>
+                              </div>
+                            ) : message.messageType === "PVT" ? (
+                              <PVTVideoMessage
+                                videoUrl={message.message}
+                                senderType={message.senderType}
+                                createdAt={message.createdAt}
+                              />
+                            ) : message.messageType === "VIDEO" ? (
+                              <VideoMessage
+                                videoUrl={message.message}
+                                senderType={message.senderType}
+                                createdAt={message.createdAt}
+                              />
+                            ) : (
+                              <>
+                                <p className="text-sm leading-relaxed">
+                                  {message.message}
+                                </p>
+                                <p
+                                  className={`text-xs mt-2 ${
+                                    message.senderType === "AI" ||
+                                    message.senderType === SenderType.USER ||
+                                    message.senderType === "OMNIFY"
+                                      ? "text-white/70"
+                                      : "text-muted-foreground"
+                                  }`}
+                                >
+                                  {formatDate(message.createdAt)}
+                                </p>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Botão de reação - aparece no hover para qualquer mensagem */}
+                        {hoveredMessageIndex === index && isTicketActive && (
+                          <div className={`absolute top-1/2 -translate-y-1/2 z-50 ${
+                            message.senderType === SenderType.AI ||
+                            message.senderType === SenderType.USER ||
+                            message.senderType === SenderType.OMNIFY
+                              ? "-left-10" // à esquerda para mensagens do usuário/agente (lado direito da tela)
+                              : "-right-10" // à direita para mensagens do cliente (lado esquerdo da tela)
+                          }`}>
+                            <ReactionButton
+                              messageApiId={(message as TicketMessage & { apiId?: string }).apiId || `temp-${message.id || index}`}
+                              onReactionSelect={handleSendReaction}
+                              isVisible={true}
+                            />
+                          </div>
+                        )}
+                      </div>
+                      
+                    </div>
+                    
+                  )}
+                  
+                  {/* Exibir reações se existirem - fora da div da mensagem para aparecer embaixo */}
+                  {message.messageType !== "COMMENT" && (() => {
+                    const msg = message as TicketMessage & { apiId?: string };
+                    return msg.apiId && reactionsByMessageId[msg.apiId] && (
+                      <div className={`mt-1 ${
+                        message.senderType === "AI" ||
+                        message.senderType === SenderType.USER ||
+                        message.senderType === "OMNIFY"
+                          ? "flex justify-end"
+                          : "flex justify-start"
+                      }`}>
+                        <MessageReactions 
+                          reactions={reactionsByMessageId[msg.apiId]}
+                        />
+                      </div>
+                    );
+                  })()}
+                </React.Fragment>
+              );
+            })}
           </div>
         )}
       </ScrollArea>
@@ -739,7 +1298,7 @@ export function Chat({
         />
 
         <div className="flex gap-3 w-full p-4">
-          {ticket.status === TicketStatus.AI ? (
+          {currentTicket.status === TicketStatus.AI ? (
             <div className="flex w-full items-center justify-center gap-6">
               <p className="text-muted-foreground font-medium flex justify-center items-center">
                 O atendimento está sendo realizado por um agente de inteligência
@@ -759,18 +1318,27 @@ export function Chat({
                 )}
               </p>
             </div>
-          ) : ticket.status === TicketStatus.IN_PROGRESS &&
-            !ticket.userId &&
-            ticket.areaId ? (
+          ) : currentTicket.status === TicketStatus.IN_PROGRESS &&
+            !currentTicket.userId &&
+            currentTicket.areaId ? (
             <div className="flex w-full items-center justify-center gap-6">
               <p className="text-muted-foreground font-medium flex justify-center items-center">
                 Para atender o cliente, clique no botão &quot;Atender
                 Cliente&quot;
-                {ticket.areaId && (
+                {currentTicket.areaId && (
                   <span className="ml-2 bg-blue-100 text-blue-700 px-2 py-1 rounded-full text-xs">
-                    Equipe: {teamData?.name || `ID: ${ticket.areaId}`}
+                    Equipe: {teamData?.name || `ID: ${currentTicket.areaId}`}
                   </span>
                 )}
+              </p>
+            </div>
+          ) : currentTicket.status === TicketStatus.IN_PROGRESS &&
+            !currentTicket.userId &&
+            !currentTicket.areaId ? (
+            <div className="flex w-full items-center justify-center gap-6">
+              <p className="text-muted-foreground font-medium flex justify-center items-center">
+                Para atender o cliente, clique no botão &quot;Atender
+                Cliente&quot;
               </p>
             </div>
           ) : (
@@ -1027,14 +1595,14 @@ export function Chat({
 
       {/* Customer Details Panel */}
       <CustomerDetailsPanel
-        customerId={ticket.customer.id}
+        customerId={currentTicket.customer.id}
         isOpen={isCustomerPanelOpen}
         onClose={closeCustomerPanel}
       />
 
       {/* Transfer Ticket Modal */}
       <TransferTicketModal
-        ticketId={ticket.id}
+        ticketId={currentTicket.id}
         isOpen={isTransferModalOpen}
         onClose={() => setIsTransferModalOpen(false)}
         onTransferSuccess={() => {

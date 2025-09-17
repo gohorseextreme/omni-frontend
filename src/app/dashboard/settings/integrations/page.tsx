@@ -9,6 +9,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { WhatsAppTutorial as WhatsAppOfficialTutorial } from "@/components/WhatsAppOfficialTutorial";
 import { WhatsAppTutorial } from "@/components/WhatsAppTutorial";
 import { useState, useEffect } from "react";
 import { useFacebookSDK } from "@/hooks/useFacebookSDK";
@@ -26,10 +28,19 @@ interface Integration {
 const socialNetworks = [
   {
     name: "WhatsApp",
+    type: "WHATSAPP_API",
+    description: "Gerencie todas as conversas do WhatsApp em um só lugar.",
+    icon: "https://vertify-public-assets.s3.us-east-2.amazonaws.com/social-media/Ativo+27.svg",
+    connected: false,
+    recommended: true,
+  },
+  {
+    name: "WhatsApp API Oficial",
     type: "WHATSAPP",
     description: "Gerencie todas as conversas do WhatsApp em um só lugar.",
     icon: "https://vertify-public-assets.s3.us-east-2.amazonaws.com/social-media/Ativo+27.svg",
     connected: false,
+    recommended: false,
   },
   {
     name: "Facebook",
@@ -75,7 +86,9 @@ const externalIntegrations = [
 ];
 
 export default function IntegrationsPage() {
-  const [showWhatsAppTutorial, setShowWhatsAppTutorial] = useState(false);
+  const [showWhatsAppTutorial, setshowWhatsAppTutorial] = useState(false);
+  const [showWhatsAppOfficialTutorial, setShowWhatsAppOfficialTutorial] =
+    useState(false);
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isConnecting, setIsConnecting] = useState(false);
@@ -144,8 +157,12 @@ export default function IntegrationsPage() {
   };
 
   const handleConnect = (networkName: string) => {
+    if (networkName === "WhatsApp API Oficial") {
+      setShowWhatsAppOfficialTutorial(true);
+    }
+
     if (networkName === "WhatsApp") {
-      setShowWhatsAppTutorial(true);
+      setshowWhatsAppTutorial(true);
     }
 
     if (networkName === "Freshdesk") {
@@ -170,7 +187,7 @@ export default function IntegrationsPage() {
 
       // Após conectar, recarregar integrações
       await fetchIntegrations();
-      setShowWhatsAppTutorial(false);
+      setShowWhatsAppOfficialTutorial(false);
     } catch (error) {
       console.error("Erro ao conectar:", error);
       toast.error("Erro ao conectar integração");
@@ -179,13 +196,13 @@ export default function IntegrationsPage() {
     }
   };
 
-  if (showWhatsAppTutorial) {
+  if (showWhatsAppOfficialTutorial) {
     const whatsappActive = isIntegrationActive("WHATSAPP");
 
     return (
       <div className="container p-8">
-        <WhatsAppTutorial
-          onBack={() => setShowWhatsAppTutorial(false)}
+        <WhatsAppOfficialTutorial
+          onBack={() => setShowWhatsAppOfficialTutorial(false)}
           onConnect={handleWhatsAppConnect}
           onDeactivate={
             whatsappActive ? () => handleDeactivate("WHATSAPP") : undefined
@@ -193,6 +210,14 @@ export default function IntegrationsPage() {
           isConnecting={isConnecting}
           isDeactivating={isDeactivating}
         />
+      </div>
+    );
+  }
+
+  if (showWhatsAppTutorial) {
+    return (
+      <div className="container p-8">
+        <WhatsAppTutorial onBack={() => setshowWhatsAppTutorial(false)} />
       </div>
     );
   }
@@ -309,6 +334,13 @@ export default function IntegrationsPage() {
                       Ativo
                     </span>
                   </div>
+                </div>
+              )}
+              {network.recommended && !isActive && (
+                <div className="absolute top-5 right-4">
+                  <Badge variant="secondary" className="bg-blue-100 text-blue-800">
+                    Recomendado
+                  </Badge>
                 </div>
               )}
               <CardHeader className="flex flex-row items-center gap-4">

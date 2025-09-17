@@ -40,7 +40,7 @@ import Image from 'next/image';
     };
   }
   
-  const Footer2 = ({
+  const Footer = ({
     logo = {
       url: "#",
       src: "https://vertify-public-assets.s3.us-east-2.amazonaws.com/logos/1svg.svg",
@@ -181,5 +181,5 @@ import Image from 'next/image';
     );
   };
   
-  export { Footer2 };
+  export { Footer };
   

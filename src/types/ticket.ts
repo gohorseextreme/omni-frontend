@@ -19,6 +19,10 @@ export enum MessageType {
   TEXT = "TEXT",
   AUDIO = "AUDIO",
   IMAGE = "IMAGE",
+  PVT = "PVT",
+  VIDEO = "VIDEO",
+  COMMENT = "COMMENT",
+  REACTION = "REACTION",
 }
 
 export enum SenderType {
@@ -50,6 +54,7 @@ export interface Ticket {
 
 export interface TicketMessage {
   id?: number;
+  apiId?: string;
   senderIdentifier: string;
   ticketId: number;
   message: string;
@@ -57,6 +62,7 @@ export interface TicketMessage {
   senderName?: string;
   senderType: SenderType;
   createdAt: Date;
+  reactingTo?: string; // apiId da mensagem que foi reagida (usado quando messageType === REACTION)
 }
 
 export interface TransferTicketDto {
@@ -66,4 +72,17 @@ export interface TransferTicketDto {
   agentId?: number;
   priorityLevel?: TicketPriorityLevel;
   closeTicket?: boolean;
+}
+
+// Interface para agrupar tickets por customer
+export interface TicketGroup {
+  customerId: number;
+  customer: import("./customer").Customer;
+  tickets: Ticket[];
+  lastMessage?: TicketMessage;
+  lastActivity: Date;
+  unreadCount: number;
+  hasOpenTickets: boolean;
+  hasInProgressTickets: boolean;
+  hasClosedTickets: boolean;
 }

@@ -10,92 +10,12 @@ import React, {
 import { fetchApi } from "@/lib/fetchApi";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-
-interface UsageStats {
-  planType: string;
-  subscriptionStatus: "active" | "inactive" | "trialing" | "past_due";
-  currentPeriodEnd: string;
-  usage: {
-    channels: { current: number; limit: number; isUnlimited: boolean };
-    aiAgents: { current: number; limit: number; isUnlimited: boolean };
-    monthlyAttendances: {
-      current: number;
-      limit: number;
-      isUnlimited: boolean;
-    };
-  };
-  daysUntilReset: number;
-}
-
-interface Plan {
-  id: string;
-  name: string;
-  description: string;
-  monthlyPrice: number;
-  yearlyPrice: number;
-  features: string[];
-  limits: {
-    channels: number | -1;
-    aiAgents: number | -1;
-    monthlyAttendances: number;
-  };
-  monthlyPriceId: string;
-  yearlyPriceId: string;
-  productId: string;
-  popular?: boolean;
-  badge?: string;
-  savings?: string;
-  roi?: string;
-}
-
-export type SubscriptionPlanType =
-  | "FREE"
-  | "ESSENTIALS"
-  | "PROFESSIONAL"
-  | "ENTERPRISE";
-
-export type UsageTrackingFeatures = "TICKETS" | "AGENTS" | "INTEGRATIONS";
-
-interface UsageTracking {
-  companyId: number;
-  createdAt: string;
-  currentUsage: number;
-  feature: UsageTrackingFeatures;
-  id: number;
-  isUnlimited: boolean | null;
-  subscriptionId: number;
-  usageLimit: number;
-}
-
-export interface Subscription {
-  id: string;
-  planType: SubscriptionPlanType;
-  trialEnd: string;
-  trialStart: string;
-  usageTrackings: UsageTracking[];
-}
-
-interface BillingContextType {
-  usageStats: UsageStats | null;
-  subscription: Subscription | null;
-  plans: Plan[];
-  loading: boolean;
-  error: string | null;
-  fetchUsageStats: () => Promise<void>;
-  fetchSubscription: () => Promise<void>;
-  createCheckoutSession: (
-    priceId: string,
-    companyId: number,
-    monthlyAttendanceLimit?: number
-  ) => Promise<string>;
-  createPortalSession: () => Promise<string>;
-  hasActiveSubscription: boolean;
-  canCreateChannel: boolean;
-  canCreateAIAgent: boolean;
-  canProcessAttendance: boolean;
-  isOpenBanner: boolean;
-  setIsOpenBanner: (value: boolean) => void;
-}
+import {
+  BillingContextType,
+  UsageStats,
+  Subscription,
+  Plan,
+} from "@/types/billing";
 
 const BillingContext = createContext<BillingContextType | undefined>(undefined);
 
@@ -105,84 +25,31 @@ const PLANS: Plan[] = [
     name: "Essencial",
     description:
       "Perfeito para começar a automatizar e ver primeiros resultados",
-    monthlyPrice: 120,
-    yearlyPrice: 96,
-    monthlyPriceId:
-      process.env.NEXT_PUBLIC_STRIPE_ESSENCIAL_MONTHLY_PRICE_ID || "",
-    yearlyPriceId:
-      process.env.NEXT_PUBLIC_STRIPE_ESSENCIAL_YEARLY_PRICE_ID || "",
+    unitPrice: 34,
     productId: "prod_S4pWVf0oiJPawZ",
-    badge: "🚀 INICIANTES",
-    savings: "Economize R$600/ano",
-    // roi: 'ROI médio: 425%',
-    features: [
-      "1 Canal de atendimento",
-      "1 Agente de IA especialista",
-      "Até 300 atendimentos/mês",
-      "Relatórios de performance",
-      "Suporte 24/7",
-    ],
-    limits: {
-      channels: 1,
-      aiAgents: 1,
-      monthlyAttendances: 300,
-    },
-  },
-  {
-    id: "profissional",
-    name: "Profissional",
-    description: "O plano mais escolhido por empresas em crescimento",
-    monthlyPrice: 320,
-    yearlyPrice: 256,
-    monthlyPriceId:
-      process.env.NEXT_PUBLIC_STRIPE_PROFISSIONAL_MONTHLY_PRICE_ID || "",
-    yearlyPriceId:
-      process.env.NEXT_PUBLIC_STRIPE_PROFISSIONAL_YEARLY_PRICE_ID || "",
-    productId: "prod_SFLn7s9TgvayWC",
-    popular: true,
-    badge: "⭐ MAIS POPULAR",
-    savings: "Economize R$1.320/ano",
-    // roi: 'ROI médio: 890%',
     features: [
       "Canais ilimitados",
       "Treinamento de equipe",
-      "2 Agentes de IA especialistas",
-      "Até 1.000 atendimentos/mês",
+      "Atendimentos ilimitados",
       "Relatórios de performance",
       "Suporte 24/7",
     ],
-    limits: {
-      channels: -1,
-      aiAgents: 2,
-      monthlyAttendances: 1000,
-    },
   },
   {
     id: "empresarial",
     name: "Empresarial",
     description:
-      "Solução completa para empresas que querem escalar sem limites",
-    monthlyPrice: 500, // Preço base
-    yearlyPrice: 400, // Preço base
-    monthlyPriceId: "", // Será definido dinamicamente
-    yearlyPriceId: "", // Será definido dinamicamente
-    productId: "prod_EMPRESARIAL_ID",
-    badge: "💎 ENTERPRISE",
-    savings: "Economia personalizada",
-    // roi: 'ROI médio: 1.200%+',
+      "Perfeito para empresas que precisam de mais recursos",
+    productId: "prod_S4pWVf0oiJPawZ",
+    popular: true,
     features: [
+      "Usuários ilimitados",
       "Canais ilimitados",
-      "Agentes de IA ilimitados",
-      "Atendimentos ilimitados",
       "Treinamento de equipe",
+      "Atendimentos ilimitados",
       "Relatórios de performance",
       "Suporte 24/7",
     ],
-    limits: {
-      channels: -1,
-      aiAgents: -1,
-      monthlyAttendances: 5000, // Padrão, pode ser customizado
-    },
   },
 ];
 
@@ -251,17 +118,17 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   }, [isAuthenticated]);
 
   const createCheckoutSession = async (
-    priceId: string,
-    companyId: number,
+    planType: string,
+    quantity: number,
     monthlyAttendanceLimit?: number
   ): Promise<string> => {
     try {
-      const body: Record<string, unknown> = { priceId, companyId };
+      const body: Record<string, unknown> = { planType, quantity };
       if (monthlyAttendanceLimit) {
         body.monthlyAttendanceLimit = monthlyAttendanceLimit;
       }
 
-      const response = await fetchApi("/api/billing/create-checkout-session", {
+      const response = await fetchApi("/api/subscription/checkout-session", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -327,7 +194,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     };
 
     loadBillingData();
-  }, [fetchSubscription, fetchUsageStats]);
+  }, [fetchSubscription, fetchUsageStats, isAuthenticated]);
 
   // Computed values
   const hasActiveSubscription =
@@ -354,7 +221,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       value={{
         usageStats,
         subscription,
-        plans: PLANS,
+        plans: PLANS as Plan[],
         loading,
         error,
         fetchUsageStats,

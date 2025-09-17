@@ -25,7 +25,7 @@ export default function DashboardLayout({
 
   return (
     <>
-      {isOpenBanner && subscription && (
+      {false && (
         <div className="border-b border-brand-purple ml-1 flex justify-center items-center relative h-12 text-center">
           <>
             <span
@@ -58,7 +58,7 @@ export default function DashboardLayout({
           </>
         </div>
       )}
-      <div className={`flex ${isOpenBanner && subscription ? "h-[calc(100vh-50px)]" : "h-screen"}`}>
+      <div className={`flex ${false ? "h-[calc(100vh-50px)]" : "h-screen"}`}>
         <AppSidebar />
         <main className="flex-1">{children}</main>
       </div>

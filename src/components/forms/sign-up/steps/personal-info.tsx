@@ -4,12 +4,12 @@ import { UseFormReturn } from "react-hook-form";
 import { SignUpFormData } from "../schema";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
+// import dynamic from "next/dynamic";s
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 
-const MaskedInput = dynamic(() => import("@/components/ui/masked-input").then(mod => mod.MaskedInput), {
-  ssr: false
-});
+// const MaskedInput = dynamic(() => import("@/components/ui/masked-input").then(mod => mod.MaskedInput), {
+//   ssr: false
+// });
 
 interface PersonalInfoProps {
   form: UseFormReturn<SignUpFormData>;
@@ -152,7 +152,7 @@ export function PersonalInfo({ form }: PersonalInfoProps) {
         )}
       />
 
-      <FormField
+      {/* <FormField
         control={form.control}
         name="phone"
         render={({ field: { value, onChange, onBlur, ...field } }) => (
@@ -175,7 +175,7 @@ export function PersonalInfo({ form }: PersonalInfoProps) {
             <FormMessage />
           </FormItem>
         )}
-      />
+      /> */}
     </div>
   );
 } 

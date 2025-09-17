@@ -1,38 +1,129 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   Ticket,
   TicketStatus,
   TicketPriorityLevel,
   TicketMessage,
+  TicketGroup,
 } from "@/types/ticket";
 import { Button } from "@/components/ui/button";
-import { Filter, Sparkles } from "lucide-react";
+import { Filter } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/fetchApi";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { chatService } from "@/services/chat";
-import { TicketCard, TicketCardSkeleton } from "./TicketCard";
+import { useChat } from "@/components/ChatServiceProvider";
+import { TicketCardSkeleton, TicketGroupCard } from "./TicketCard";
 import { useDebounce } from "@/hooks/useDebounce";
 import Link from "next/link";
 import "../app/globals.css";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+// Função para agrupar tickets por customer
+const groupTicketsByCustomer = (tickets: Ticket[]): TicketGroup[] => {
+  const groups = new Map<number, TicketGroup>();
+
+  tickets.forEach(ticket => {
+    const customerId = ticket.customer.id;
+    
+    if (!groups.has(customerId)) {
+      groups.set(customerId, {
+        customerId,
+        customer: ticket.customer,
+        tickets: [],
+        lastActivity: new Date(ticket.createdAt),
+        unreadCount: 0,
+        hasOpenTickets: false,
+        hasInProgressTickets: false,
+        hasClosedTickets: false,
+      });
+    }
+
+    const group = groups.get(customerId)!;
+    group.tickets.push(ticket);
+    
+    // Atualizar informações do grupo
+    const ticketDate = new Date(ticket.ticketMessages?.at(-1)?.createdAt || ticket.createdAt);
+    if (ticketDate > group.lastActivity) {
+      group.lastActivity = ticketDate;
+      group.lastMessage = ticket.ticketMessages?.at(-1);
+    }
+
+    // Marcar tipos de tickets presentes
+    if (ticket.status === TicketStatus.IN_PROGRESS && !ticket.userId && !ticket.areaId) {
+      group.hasOpenTickets = true;
+    } else if (ticket.status === TicketStatus.IN_PROGRESS && (ticket.userId || ticket.areaId)) {
+      group.hasInProgressTickets = true;
+    } else if (ticket.status === TicketStatus.CLOSED) {
+      group.hasClosedTickets = true;
+    }
+  });
+
+  // Processar grupos para definir o status atual baseado no ticket mais recente
+  console.log("groups", groups);
+  groups.forEach(group => {
+    // Ordenar tickets por data da última atividade (mais recente primeiro)
+    group.tickets.sort((a, b) => {
+      const dateA = new Date(a.ticketMessages?.at(-1)?.createdAt || a.createdAt);
+      const dateB = new Date(b.ticketMessages?.at(-1)?.createdAt || b.createdAt);
+      return dateB.getTime() - dateA.getTime();
+    });
+  });
+
+  return Array.from(groups.values())
+    .sort((a, b) => b.lastActivity.getTime() - a.lastActivity.getTime());
+};
+
+// Função para determinar o status atual do grupo baseado no ticket mais recente
+const getGroupCurrentStatus = (group: TicketGroup): TicketStatus => {
+  if (group.tickets.length === 0) return TicketStatus.CLOSED;
+  
+  // O primeiro ticket já está ordenado como o mais recente
+  const mostRecentTicket = group.tickets[0];
+  
+  // Se o ticket mais recente for AI, mostrar como AI
+  if (mostRecentTicket.status === TicketStatus.AI) {
+    return TicketStatus.AI;
+  }
+  
+  // Se for IN_PROGRESS com usuário ou área, consideramos como "Em Andamento" (AI na nossa lógica de tabs)
+  if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && (mostRecentTicket.userId || mostRecentTicket.areaId)) {
+    return TicketStatus.AI;
+  }
+  
+  // Se for IN_PROGRESS sem usuário e sem área, é "Aberto"
+  if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && !mostRecentTicket.userId && !mostRecentTicket.areaId) {
+    return TicketStatus.IN_PROGRESS;
+  }
+  
+  // Se for CLOSED, é "Fechado"
+  return TicketStatus.CLOSED;
+};
 
 interface TicketListProps {
   onTicketSelect: (ticket: Ticket) => void;
+  onTicketGroupSelect: (group: TicketGroup) => void;
   selectedTicket: Ticket | null;
   setSelectedTab: (tab: TicketStatus) => void;
   selectedTab: TicketStatus;
   refreshTrigger?: number;
 }
 
-const ITEMS_PER_PAGE = 0;
-
 export function TicketList({
   onTicketSelect,
+  onTicketGroupSelect,
   selectedTicket,
   setSelectedTab,
   selectedTab,
@@ -45,12 +136,11 @@ export function TicketList({
   const [highlightedTicketId, setHighlightedTicketId] = useState<number | null>(
     null
   );
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
   const [filterOpen, setFilterOpen] = useState(false);
   const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
   const [teamFilter, setTeamFilter] = useState<number | null>(null);
   const [userFilter, setUserFilter] = useState<number | null>(null);
+  const { onNewMessage, onNewTicket, getUnreadCount } = useChat();
 
   const priorities = [
     { value: "CRITICAL", label: "🔴 Crítica" },
@@ -66,7 +156,7 @@ export function TicketList({
     ).values()
   ).map((t) => ({
     id: t.areaId,
-    name: t.areaId ? `${t.area.name}` : `Equipe desconhecida`
+    name: t.areaId ? `${t.area.name}` : `Equipe desconhecida`,
   }));
   const users = Array.from(
     new Map(
@@ -76,7 +166,7 @@ export function TicketList({
     ).values()
   ).map((t) => ({
     id: t.userId,
-    name: t.userId ? `${t.user.name}` : `Usuário desconhecido`
+    name: t.userId ? `${t.user.name}` : `Usuário desconhecido`,
   }));
 
   const clearFilters = () => {
@@ -85,42 +175,55 @@ export function TicketList({
     setUserFilter(null);
   };
 
-  const filterTickets = (
-    tickets: Ticket[],
+  const filterTicketGroups = (
+    groups: TicketGroup[],
     status: TicketStatus,
     search: string
   ) => {
-    return tickets.filter((ticket) => {
-      if (ticket.status !== status) return false;
-      if (priorityFilter && ticket.priorityLevel !== priorityFilter) return false;
-      if (teamFilter && ticket.areaId !== teamFilter) return false;
-      if (userFilter && ticket.userId !== userFilter) return false;
+    return groups.filter((group) => {
+      // Verificar se o status atual do grupo corresponde ao tab selecionado
+      const groupCurrentStatus = getGroupCurrentStatus(group);
+      if (groupCurrentStatus !== status) return false;
+
+      // Aplicar filtros de prioridade, equipe e usuário no ticket mais recente do grupo
+      const mostRecentTicket = group.tickets[0];
+      if (priorityFilter || teamFilter || userFilter) {
+        if (priorityFilter && mostRecentTicket.priorityLevel !== priorityFilter) return false;
+        if (teamFilter && mostRecentTicket.areaId !== teamFilter) return false;
+        if (userFilter && mostRecentTicket.userId !== userFilter) return false;
+      }
+
+      // Aplicar filtro de busca
       if (!search) return true;
       const lowerSearch = search.toLowerCase();
       return (
-        ticket.customer?.name?.toLowerCase().includes(lowerSearch) ||
-        ticket.ticketMessages.some((msg) =>
-          msg.message?.toLowerCase().includes(lowerSearch)
+        group.customer?.name?.toLowerCase().includes(lowerSearch) ||
+        group.tickets.some(ticket =>
+          ticket.ticketMessages.some((msg) =>
+            msg.message?.toLowerCase().includes(lowerSearch)
+          )
         )
       );
     });
   };
 
-  const groupTicketsByPriority = (tickets: Ticket[]) => {
-    const groups: Record<TicketPriorityLevel, Ticket[]> = {
+  const groupTicketGroupsByPriority = (groups: TicketGroup[]) => {
+    const priorityGroups: Record<TicketPriorityLevel, TicketGroup[]> = {
       [TicketPriorityLevel.CRITICAL]: [],
       [TicketPriorityLevel.HIGH]: [],
       [TicketPriorityLevel.MEDIUM]: [],
       [TicketPriorityLevel.LOW]: [],
     };
 
-    tickets.forEach((ticket) => {
-      // If the ticket does not have a priorityLevel defined, place it in the LOW group
-      const priority = ticket.priorityLevel || TicketPriorityLevel.MEDIUM;
-      groups[priority]?.push(ticket);
+    groups.forEach((group) => {
+      // Usar a prioridade do ticket mais recente (primeiro na lista já ordenada)
+      const mostRecentTicket = group.tickets[0];
+      const priority = mostRecentTicket?.priorityLevel || TicketPriorityLevel.MEDIUM;
+      
+      priorityGroups[priority]?.push(group);
     });
 
-    return groups;
+    return priorityGroups;
   };
 
   const getPriorityLabel = (priority: TicketPriorityLevel): string => {
@@ -139,23 +242,6 @@ export function TicketList({
   };
 
   const debouncedSearchTerm = useDebounce(searchTerm, 500); // 500ms
-  const observer = useRef<IntersectionObserver | undefined>(undefined);
-
-  const lastTicketElementRef = useCallback(
-    (node: HTMLDivElement) => {
-      if (isLoading) return;
-      if (observer.current) observer.current.disconnect();
-
-      observer.current = new IntersectionObserver((entries) => {
-        if (entries[0].isIntersecting && hasMore) {
-          setPage((prevPage) => prevPage + 1);
-        }
-      });
-
-      if (node) observer.current.observe(node);
-    },
-    [isLoading, hasMore]
-  );
 
   const getPriorityOrder = (priority: TicketPriorityLevel): number => {
     switch (priority) {
@@ -172,73 +258,42 @@ export function TicketList({
     }
   };
 
-  const sortTicketsByPriority = (tickets: Ticket[]): Ticket[] => {
-    return tickets.sort((a: Ticket, b: Ticket) => {
-      const priorityDiff =
-        getPriorityOrder(a.priorityLevel) - getPriorityOrder(b.priorityLevel);
+  const sortTicketGroupsByPriority = useCallback((groups: TicketGroup[]): TicketGroup[] => {
+    return groups.sort((a: TicketGroup, b: TicketGroup) => {
+      // Obter prioridade do ticket mais recente de cada grupo
+      const getMostRecentPriority = (group: TicketGroup) => {
+        const mostRecentTicket = group.tickets[0];
+        return mostRecentTicket?.priorityLevel || TicketPriorityLevel.MEDIUM;
+      };
+
+      const priorityDiff = getPriorityOrder(getMostRecentPriority(a)) - getPriorityOrder(getMostRecentPriority(b));
       if (priorityDiff !== 0) return priorityDiff;
 
-      const dateA = new Date(a.ticketMessages.at(-1)?.createdAt || 0).getTime();
-      const dateB = new Date(b.ticketMessages.at(-1)?.createdAt || 0).getTime();
-      return dateB - dateA;
+      return b.lastActivity.getTime() - a.lastActivity.getTime();
     });
-  };
-
-  const sortTicketsByLastMessage = (tickets: Ticket[]): Ticket[] => {
-    return tickets.sort((a: Ticket, b: Ticket) => {
-      const lastMessageDateA =
-        a.ticketMessages.length > 0
-          ? new Date(
-              a.ticketMessages[a.ticketMessages.length - 1].createdAt
-            ).getTime()
-          : new Date(a.createdAt).getTime();
-
-      const lastMessageDateB =
-        b.ticketMessages.length > 0
-          ? new Date(
-              b.ticketMessages[b.ticketMessages.length - 1].createdAt
-            ).getTime()
-          : new Date(b.createdAt).getTime();
-
-      return lastMessageDateB - lastMessageDateA;
-    });
-  };
+  }, []);
 
   const loadTickets = useCallback(
-    async (
-      currentPage: number,
-      currentSearchTerm: string,
-      append: boolean = false
-    ) => {
+    async (currentSearchTerm: string) => {
       try {
         setIsLoading(true);
         setError(null);
 
-        const queryParams = new URLSearchParams({
-          page: currentPage.toString(),
-          limit: ITEMS_PER_PAGE.toString(),
-        });
+        const queryParams = new URLSearchParams();
 
         if (currentSearchTerm) {
           queryParams.append("search", currentSearchTerm);
         }
 
         const result = await fetchApi(`/api/tickets?${queryParams.toString()}`);
-        const newTickets = await result.json();
+        const response = await result.json();
 
-        if (append) {
-          setTickets((prevTickets) => {
-            const combinedTickets = [...prevTickets, ...newTickets];
-            const uniqueTickets = Array.from(
-              new Map(combinedTickets.map((t) => [t.id, t])).values()
-            );
-            return sortTicketsByPriority(uniqueTickets);
-          });
-        } else {
-          setTickets(sortTicketsByPriority(newTickets.tickets));
-        }
+        // Garantir que estamos trabalhando com um array de tickets
+        const newTickets = Array.isArray(response)
+          ? response
+          : response.tickets || [];
 
-        setHasMore(newTickets.length === ITEMS_PER_PAGE);
+        setTickets(newTickets);
       } catch (error) {
         console.error("Erro ao carregar tickets:", error);
         setError("Não foi possível carregar os tickets.");
@@ -250,29 +305,17 @@ export function TicketList({
   );
 
   useEffect(() => {
-    setPage(1);
-    setTickets([]); // Clears tickets to ensure new search starts from scratch
-    setHasMore(true); // Reset hasMore
-    loadTickets(1, "", false); // Loads the first page, sem searchTerm
-  }, [selectedTab, loadTickets]);
-
-  useEffect(() => {
-    if (page > 1) {
-      loadTickets(page, searchTerm, true);
-    }
-  }, [page, loadTickets, searchTerm]);
+    loadTickets(debouncedSearchTerm);
+  }, [selectedTab, debouncedSearchTerm, loadTickets]);
 
   useEffect(() => {
     if (refreshTrigger !== undefined && refreshTrigger > 0) {
-      setPage(1); // Resets pagination on refresh
-      setTickets([]); // Clear tickets
-      setHasMore(true); // Reseta hasMore
-      loadTickets(1, searchTerm, false); // Recharge from the beginning
+      loadTickets(debouncedSearchTerm);
     }
-  }, [refreshTrigger, loadTickets, searchTerm]);
+  }, [refreshTrigger, debouncedSearchTerm, loadTickets]);
 
   useEffect(() => {
-    const unsubscribe = chatService.onNewMessage((message: TicketMessage) => {
+    const unsubscribe = onNewMessage((message: TicketMessage) => {
       setTickets((prevTickets) => {
         const updatedTickets = [...prevTickets];
         const index = updatedTickets.findIndex(
@@ -301,10 +344,10 @@ export function TicketList({
     return () => {
       unsubscribe();
     };
-  }, [selectedTicket?.id, onTicketSelect]);
+  }, [selectedTicket?.id, onTicketSelect, onNewMessage]);
 
   useEffect(() => {
-    const unsubscribe = chatService.onNewTicket((newTicket: Ticket) => {
+    const unsubscribe = onNewTicket((newTicket: Ticket) => {
       setTickets((prevTickets) => {
         const ticketExists = prevTickets.some(
           (ticket) => ticket.id === newTicket.id
@@ -314,8 +357,7 @@ export function TicketList({
         }
 
         const updatedTickets = [newTicket, ...prevTickets];
-        const sortedTickets = sortTicketsByPriority(updatedTickets);
-        return sortedTickets;
+        return updatedTickets;
       });
 
       setHighlightedTicketId(newTicket.id);
@@ -324,15 +366,32 @@ export function TicketList({
       }, 3000); // 3s highlight
     });
 
-    console.log("TicketList: Listener configurado, função de cleanup criada");
-
     return () => {
-      console.log("TicketList: Removendo listener de novos tickets");
       unsubscribe();
     };
-  }, []);
+    }, [onNewTicket]);
 
-  const ticketsToDisplay = filterTickets(tickets, selectedTab, debouncedSearchTerm);
+  // Agrupar tickets por customer e filtrar
+  const ticketGroups = groupTicketsByCustomer(tickets);
+  const groupsToDisplay = filterTicketGroups(
+    ticketGroups,
+    selectedTab,
+    debouncedSearchTerm
+  );
+
+  // Calcular total de mensagens não lidas por status
+  const getUnreadCountByStatus = (status: TicketStatus) => {
+    const statusGroups = filterTicketGroups(ticketGroups, status, "");
+    return statusGroups.reduce((total, group) => {
+      return total + group.tickets.reduce((groupTotal, ticket) => {
+        return groupTotal + getUnreadCount(ticket.id);
+      }, 0);
+    }, 0);
+  };
+
+  const unreadCountAI = getUnreadCountByStatus(TicketStatus.AI);
+  const unreadCountInProgress = getUnreadCountByStatus(TicketStatus.IN_PROGRESS);
+  const unreadCountClosed = getUnreadCountByStatus(TicketStatus.CLOSED);
 
   return (
     <div className="flex flex-col h-full bg-white-soft">
@@ -348,7 +407,7 @@ export function TicketList({
           <Input
             placeholder="Buscar mensagem ou contato"
             value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
+            onChange={(e) => setSearchTerm(e.target.value)}
             className="bg-white-soft border-white-warm focus:border-primary w-full"
           />
           <DropdownMenu open={filterOpen} onOpenChange={setFilterOpen}>
@@ -372,22 +431,42 @@ export function TicketList({
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
-            <DropdownMenuContent align="end" className="w-64 p-2 rounded-xl shadow-lg bg-white-soft border-white-warm">
+            <DropdownMenuContent
+              align="end"
+              className="w-64 p-2 rounded-xl shadow-lg bg-white-soft border-white-warm"
+            >
               <div className="mb-2 flex items-center justify-between">
-                <span className="font-semibold text-sm text-muted-foreground">Filtros</span>
-                <Button variant="ghost" size="sm" className="text-xs px-2 py-1" onClick={clearFilters}>Limpar</Button>
+                <span className="font-semibold text-sm text-muted-foreground">
+                  Filtros
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs px-2 py-1"
+                  onClick={clearFilters}
+                >
+                  Limpar
+                </Button>
               </div>
               <Separator className="my-2" />
               <div className="mb-2">
-                <div className="font-medium text-xs text-muted-foreground mb-1">Prioridade</div>
+                <div className="font-medium text-xs text-muted-foreground mb-1">
+                  Prioridade
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {priorities.map((p) => (
                     <Button
                       key={p.value}
-                      variant={priorityFilter === p.value ? "default" : "outline"}
+                      variant={
+                        priorityFilter === p.value ? "default" : "outline"
+                      }
                       size="sm"
                       className="rounded-full text-xs px-3 py-1"
-                      onClick={() => setPriorityFilter(priorityFilter === p.value ? null : p.value)}
+                      onClick={() =>
+                        setPriorityFilter(
+                          priorityFilter === p.value ? null : p.value
+                        )
+                      }
                     >
                       {p.label}
                     </Button>
@@ -396,16 +475,26 @@ export function TicketList({
               </div>
               <Separator className="my-2" />
               <div className="mb-2">
-                <div className="font-medium text-xs text-muted-foreground mb-1">Equipe</div>
+                <div className="font-medium text-xs text-muted-foreground mb-1">
+                  Equipe
+                </div>
                 <div className="flex flex-col gap-1 max-h-28 overflow-y-auto">
-                  {teams.length === 0 && <span className="text-xs text-muted-foreground">Nenhuma equipe</span>}
+                  {teams.length === 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      Nenhuma equipe
+                    </span>
+                  )}
                   {teams.map((team) => (
                     <Button
                       key={team.id}
                       variant={teamFilter === team.id ? "default" : "outline"}
                       size="sm"
                       className="rounded-lg text-xs justify-start"
-                      onClick={() => setTeamFilter(teamFilter === team.id ? null : Number(team.id))}
+                      onClick={() =>
+                        setTeamFilter(
+                          teamFilter === team.id ? null : Number(team.id)
+                        )
+                      }
                     >
                       {team.name}
                     </Button>
@@ -414,16 +503,26 @@ export function TicketList({
               </div>
               <Separator className="my-2" />
               <div>
-                <div className="font-medium text-xs text-muted-foreground mb-1">Usuário</div>
+                <div className="font-medium text-xs text-muted-foreground mb-1">
+                  Usuário
+                </div>
                 <div className="flex flex-col gap-1 max-h-28 overflow-y-auto">
-                  {users.length === 0 && <span className="text-xs text-muted-foreground">Nenhum usuário</span>}
+                  {users.length === 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      Nenhum usuário
+                    </span>
+                  )}
                   {users.map((user) => (
                     <Button
                       key={user.id}
                       variant={userFilter === user.id ? "default" : "outline"}
                       size="sm"
                       className="rounded-lg text-xs justify-start"
-                      onClick={() => setUserFilter(userFilter === user.id ? null : Number(user.id))}
+                      onClick={() =>
+                        setUserFilter(
+                          userFilter === user.id ? null : Number(user.id)
+                        )
+                      }
                     >
                       {user.name}
                     </Button>
@@ -459,25 +558,47 @@ export function TicketList({
         >
           <TabsList className="w-full bg-white-pure border border-white-warm shadow-white-soft">
             <TabsTrigger
-              value={TicketStatus.IN_PROGRESS}
-              onClick={() => setSelectedTab(TicketStatus.IN_PROGRESS)}
+              value={TicketStatus.AI}
+              onClick={() => setSelectedTab(TicketStatus.AI)}
               className="data-[state=active]:bg-white-soft data-[state=active]:text-primary data-[state=active]:shadow-white-soft hover-brand-purple"
             >
-              Abertos
+              <div className="flex items-center gap-2">
+                <span>Em Andamento</span>
+                {unreadCountAI > 0 && (
+                  <span className="bg-primary text-white rounded-full px-2 py-0.5 text-xs font-medium min-w-[20px] text-center">
+                    {unreadCountAI}
+                  </span>
+                )}
+              </div>
             </TabsTrigger>
+
             <TabsTrigger
               value={TicketStatus.CLOSED}
               onClick={() => setSelectedTab(TicketStatus.CLOSED)}
               className="data-[state=active]:bg-white-soft data-[state=active]:text-primary data-[state=active]:shadow-white-soft hover-brand-purple"
             >
-              Fechados
+              <div className="flex items-center gap-2">
+                <span>Fechados</span>
+                {unreadCountClosed > 0 && (
+                  <span className="bg-primary text-white rounded-full px-2 py-0.5 text-xs font-medium min-w-[20px] text-center">
+                    {unreadCountClosed}
+                  </span>
+                )}
+              </div>
             </TabsTrigger>
             <TabsTrigger
-              value={TicketStatus.AI}
-              onClick={() => setSelectedTab(TicketStatus.AI)}
+              value={TicketStatus.IN_PROGRESS}
+              onClick={() => setSelectedTab(TicketStatus.IN_PROGRESS)}
               className="data-[state=active]:bg-white-soft data-[state=active]:text-primary data-[state=active]:shadow-white-soft hover-brand-purple"
             >
-              IA <Sparkles className="h-4 w-4 ml-1" />
+              <div className="flex items-center gap-2">
+                <span>Abertos</span>
+                {unreadCountInProgress > 0 && (
+                  <span className="bg-primary text-white rounded-full px-2 py-0.5 text-xs font-medium min-w-[20px] text-center">
+                    {unreadCountInProgress}
+                  </span>
+                )}
+              </div>
             </TabsTrigger>
           </TabsList>
 
@@ -486,81 +607,21 @@ export function TicketList({
             className="mt-4 flex-1 overflow-y-auto"
           >
             <div className="flex flex-col gap-3 w-full px-2 h-2">
-              {isLoading && ticketsToDisplay.length === 0 ? (
+              {isLoading ? (
                 Array.from({ length: 3 }).map((_, index) => (
                   <TicketCardSkeleton key={`ai-skeleton-${index}`} />
                 ))
-              ) : ticketsToDisplay.length > 0 ? (
+              ) : groupsToDisplay.length > 0 ? (
                 (() => {
-                  const aiTickets = ticketsToDisplay.filter(
-                    (ticket) => ticket.status === TicketStatus.AI
-                  );
-                  const sortedTickets = sortTicketsByLastMessage(aiTickets);
-
-                  return (
-                    <div className="space-y-3">
-                      {sortedTickets.map((ticket, index) => {
-                        // Aplica a ref ao último elemento para o Intersection Observer
-                        if (sortedTickets.length === index + 1) {
-                          return (
-                            <div ref={lastTicketElementRef} key={ticket.id}>
-                              <TicketCard
-                                ticket={ticket}
-                                selected={selectedTicket?.id === ticket.id}
-                                highlighted={highlightedTicketId === ticket.id}
-                                onSelect={onTicketSelect}
-                              />
-                            </div>
-                          );
-                        }
-                        return (
-                          <TicketCard
-                            key={ticket.id}
-                            ticket={ticket}
-                            selected={selectedTicket?.id === ticket.id}
-                            highlighted={highlightedTicketId === ticket.id}
-                            onSelect={onTicketSelect}
-                          />
-                        );
-                      })}
-                      {isLoading &&
-                        hasMore && // Mostrar skeletons enquanto carrega mais tickets
-                        Array.from({ length: 3 }).map((_, index) => (
-                          <TicketCardSkeleton key={`loading-ai-${index}`} />
-                        ))}
-                    </div>
-                  );
-                })()
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">Nenhum atendimento com IA</p>
-                </div>
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent
-            value={TicketStatus.IN_PROGRESS}
-            className="mt-4 flex-1 overflow-y-auto"
-          >
-            <div className="flex flex-col gap-3 w-full px-2 h-2">
-              {isLoading && ticketsToDisplay.length === 0 ? (
-                Array.from({ length: 3 }).map((_, index) => (
-                  <TicketCardSkeleton key={`progress-skeleton-${index}`} />
-                ))
-              ) : ticketsToDisplay.length > 0 ? (
-                (() => {
-                  const progressTickets = ticketsToDisplay.filter(
-                    (ticket) => ticket.status === TicketStatus.IN_PROGRESS
-                  );
-                  const groupedTickets =
-                    groupTicketsByPriority(progressTickets);
+                  const inProgressGroups = groupsToDisplay;
+                  const groupedByPriority =
+                    groupTicketGroupsByPriority(inProgressGroups);
 
                   return (
                     <div className="space-y-6">
-                      {Object.entries(groupedTickets).map(
-                        ([priority, tickets]) => {
-                          if (tickets.length === 0) return null;
+                      {Object.entries(groupedByPriority).map(
+                        ([priority, groups]) => {
+                          if (groups.length === 0) return null;
 
                           return (
                             <div key={priority} className="space-y-3">
@@ -572,62 +633,25 @@ export function TicketList({
                                 </h3>
                                 <div className="flex-1 h-px bg-white-warm"></div>
                                 <span className="text-xs text-muted-foreground">
-                                  {tickets.length} ticket
-                                  {tickets.length > 1 ? "s" : ""}
+                                  {groups.length} conversa
+                                  {groups.length !== 1 ? "s" : ""}
                                 </span>
                               </div>
-                              {tickets.map((ticket, index) => {
-                                // Aplica a ref ao último elemento do último grupo
-                                const isLastGroup =
-                                  Object.keys(groupedTickets).indexOf(
-                                    priority
-                                  ) ===
-                                  Object.keys(groupedTickets).length - 1;
-                                if (
-                                  isLastGroup &&
-                                  tickets.length === index + 1
-                                ) {
-                                  return (
-                                    <div
-                                      ref={lastTicketElementRef}
-                                      key={ticket.id}
-                                    >
-                                      <TicketCard
-                                        ticket={ticket}
-                                        selected={
-                                          selectedTicket?.id === ticket.id
-                                        }
-                                        highlighted={
-                                          highlightedTicketId === ticket.id
-                                        }
-                                        onSelect={onTicketSelect}
-                                      />
-                                    </div>
-                                  );
-                                }
-                                return (
-                                  <TicketCard
-                                    key={ticket.id}
-                                    ticket={ticket}
-                                    selected={selectedTicket?.id === ticket.id}
-                                    highlighted={
-                                      highlightedTicketId === ticket.id
-                                    }
-                                    onSelect={onTicketSelect}
-                                  />
-                                );
-                              })}
+                              {groups.map((group) => (
+                                <TicketGroupCard
+                                  key={group.customerId}
+                                  group={group}
+                                  selected={selectedTicket?.customer.id === group.customerId}
+                                  highlighted={
+                                    group.tickets.some(ticket => highlightedTicketId === ticket.id)
+                                  }
+                                  onSelect={onTicketGroupSelect}
+                                />
+                              ))}
                             </div>
                           );
                         }
                       )}
-                      {isLoading &&
-                        hasMore &&
-                        Array.from({ length: 3 }).map((_, index) => (
-                          <TicketCardSkeleton
-                            key={`loading-progress-${index}`}
-                          />
-                        ))}
                     </div>
                   );
                 })()
@@ -642,58 +666,102 @@ export function TicketList({
           </TabsContent>
 
           <TabsContent
-            value={TicketStatus.CLOSED}
+            value={TicketStatus.IN_PROGRESS}
             className="mt-4 flex-1 overflow-y-auto"
           >
             <div className="flex flex-col gap-3 w-full px-2 h-2">
-              {isLoading && ticketsToDisplay.length === 0 ? (
+              {isLoading ? (
                 Array.from({ length: 3 }).map((_, index) => (
-                  <TicketCardSkeleton key={`closed-skeleton-${index}`} />
+                  <TicketCardSkeleton key={`progress-skeleton-${index}`} />
                 ))
-              ) : ticketsToDisplay.length > 0 ? (
+              ) : groupsToDisplay.length > 0 ? (
                 (() => {
-                  const closedTickets = ticketsToDisplay.filter(
-                    (ticket) => ticket.status === TicketStatus.CLOSED
-                  );
-                  const sortedTickets = sortTicketsByLastMessage(closedTickets);
+                  const progressGroups = groupsToDisplay;
+                  const sortedGroups = sortTicketGroupsByPriority(progressGroups);
 
                   return (
                     <div className="space-y-3">
-                      {sortedTickets.map((ticket, index) => {
-                        // Aplica a ref ao último elemento para o Intersection Observer
-                        if (sortedTickets.length === index + 1) {
-                          return (
-                            <div ref={lastTicketElementRef} key={ticket.id}>
-                              <TicketCard
-                                ticket={ticket}
-                                selected={selectedTicket?.id === ticket.id}
-                                highlighted={highlightedTicketId === ticket.id}
-                                onSelect={onTicketSelect}
-                              />
-                            </div>
-                          );
-                        }
-                        return (
-                          <TicketCard
-                            key={ticket.id}
-                            ticket={ticket}
-                            selected={selectedTicket?.id === ticket.id}
-                            highlighted={highlightedTicketId === ticket.id}
-                            onSelect={onTicketSelect}
-                          />
-                        );
-                      })}
-                      {isLoading &&
-                        hasMore &&
-                        Array.from({ length: 3 }).map((_, index) => (
-                          <TicketCardSkeleton key={`loading-closed-${index}`} />
-                        ))}
+                      {sortedGroups.map((group) => (
+                        <TicketGroupCard
+                          key={group.customerId}
+                          group={group}
+                          selected={selectedTicket?.customer.id === group.customerId}
+                          highlighted={
+                            group.tickets.some(ticket => highlightedTicketId === ticket.id)
+                          }
+                          onSelect={onTicketGroupSelect}
+                        />
+                      ))}
                     </div>
                   );
                 })()
               ) : (
                 <div className="text-center py-8">
-                  <p className="text-muted-foreground">Nenhum atendimento fechado</p>
+                  <p className="text-muted-foreground">
+                    Nenhum atendimento aberto
+                  </p>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent
+            value={TicketStatus.CLOSED}
+            className="mt-4 flex-1 overflow-y-auto"
+          >
+            <div className="flex flex-col gap-3 w-full px-2 h-2">
+              {isLoading ? (
+                Array.from({ length: 3 }).map((_, index) => (
+                  <TicketCardSkeleton key={`closed-skeleton-${index}`} />
+                ))
+              ) : groupsToDisplay.length > 0 ? (
+                (() => {
+                  const closedGroups = groupsToDisplay;
+                  const groupedByPriority = groupTicketGroupsByPriority(closedGroups);
+
+                  return (
+                    <div className="space-y-6">
+                      {Object.entries(groupedByPriority).map(
+                        ([priority, groups]) => {
+                          if (groups.length === 0) return null;
+
+                          return (
+                            <div key={priority} className="space-y-3">
+                              <div className="flex items-center gap-2 px-2">
+                                <h3 className="text-sm font-semibold text-muted-foreground">
+                                  {getPriorityLabel(
+                                    priority as TicketPriorityLevel
+                                  )}
+                                </h3>
+                                <div className="flex-1 h-px bg-white-warm"></div>
+                                <span className="text-xs text-muted-foreground">
+                                  {groups.length} conversa
+                                  {groups.length !== 1 ? "s" : ""}
+                                </span>
+                              </div>
+                              {groups.map((group) => (
+                                <TicketGroupCard
+                                  key={group.customerId}
+                                  group={group}
+                                  selected={selectedTicket?.customer.id === group.customerId}
+                                  highlighted={
+                                    group.tickets.some(ticket => highlightedTicketId === ticket.id)
+                                  }
+                                  onSelect={onTicketGroupSelect}
+                                />
+                              ))}
+                            </div>
+                          );
+                        }
+                      )}
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-muted-foreground">
+                    Nenhum atendimento fechado
+                  </p>
                 </div>
               )}
             </div>

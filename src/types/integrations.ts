@@ -33,15 +33,16 @@ export interface WhatsAppIntegrationFormData {
 
 export enum IntegrationType {
   WHATSAPP = "WHATSAPP",
+  WHATSAPP_API = "WHATSAPP_API",
 }
 
 export interface Integration {
   active: boolean;
   companyId: number;
-  config: string;
+  config: IntegrationWhatsappApiConfig;
   createdAt: string;
   id: number;
-  type: IntegrationType.WHATSAPP;
+  type: IntegrationType;
   updatedAt: string;
 }
 
@@ -59,4 +60,35 @@ export interface PhoneNumber {
     application: string;
   }
   id: string;
+}
+export interface IntegrationWhatsappApiConfig {
+  instance: Instance;
+  hash: string;
+  settings: Settings;
+  qrcode: QRCode;
+}
+
+export interface Instance {
+  instanceName: string;
+  instanceId: string;
+  webhookWaBusiness: string;
+  accessTokenWaBusiness: string;
+  status: string;
+}
+
+export interface Settings {
+  rejectCall: boolean;
+  msgCall: string;
+  groupsIgnore: boolean;
+  alwaysOnline: boolean;
+  readMessages: boolean;
+  readStatus: boolean;
+  syncFullHistory: boolean;
+}
+
+export interface QRCode {
+  pairingCode: string;
+  code: string;
+  base64: string;
+  count: number;
 }
