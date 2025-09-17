@@ -83,6 +83,7 @@ export const PricingWithUserSelector = ({ selectedPlan }: PricingWithUserSelecto
         selectedPlan={selectedPlan} 
         hideHeader={true}
         isCheckoutMode={true}
+        showOnlySelectedPlan={!!selectedPlan}
         onPlanSelect={handlePlanSelect}
       />
     </main>
