@@ -70,11 +70,13 @@ export function ChatServiceProvider({ children }: ChatServiceProviderProps) {
       setTickets((prev) => {
         const ticket = prev[message.ticketId];
         if (ticket) {
+          // Garantir que ticketMessages seja um array antes de fazer spread
+          const currentMessages = Array.isArray(ticket.ticketMessages) ? ticket.ticketMessages : [];
           return {
             ...prev,
             [message.ticketId]: {
               ...ticket,
-              ticketMessages: [...ticket.ticketMessages, message],
+              ticketMessages: [...currentMessages, message],
             },
           };
         }
@@ -91,8 +93,14 @@ export function ChatServiceProvider({ children }: ChatServiceProviderProps) {
 
     // 🎫 Escutar novos tickets
     const unsubscribeNewTicket = websocketService.onNewTicket((ticket: Ticket) => {
-      setTickets((prev) => ({ ...prev, [ticket.id]: ticket }));
-      ticketCallbacks.current.forEach((cb) => cb(ticket));
+      // Garantir que ticketMessages seja um array (tickets novos podem não ter mensagens ainda)
+      const ticketWithMessages = {
+        ...ticket,
+        ticketMessages: Array.isArray(ticket.ticketMessages) ? ticket.ticketMessages : [],
+      };
+      
+      setTickets((prev) => ({ ...prev, [ticket.id]: ticketWithMessages }));
+      ticketCallbacks.current.forEach((cb) => cb(ticketWithMessages));
     });
 
     // 🔄 Escutar atualizações de tickets

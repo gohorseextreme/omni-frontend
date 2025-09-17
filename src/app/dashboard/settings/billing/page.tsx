@@ -128,37 +128,37 @@ export default function SettingsBillingPage() {
                       const bOrder = order[b.feature] || 3;
                       return aOrder - bOrder;
                     })
-                    .map((usageTracking) => (
-                      <>
-                        <div className="flex flex-col gap-2">
-                          <Label htmlFor="name">
-                            <div className="flex justify-between">
-                              {usageTracking.feature === "TICKETS"
-                                ? "Atendimentos"
-                                : usageTracking.feature === "AGENTS"
-                                ? "Agentes de IA"
-                                : "Integrações"}{" "}
-                              <span>
-                                {usageTracking.currentUsage}/
-                                {usageTracking.usageLimit}
-                              </span>
-                            </div>
-                          </Label>
-                          <Progress
-                            value={
-                              (usageTracking.currentUsage /
-                                usageTracking.usageLimit) *
-                              100
-                            }
-                            className=""
-                          />
-                          {form.formState.errors.name && (
-                            <p className="text-sm text-red-500">
-                              {form.formState.errors.name.message}
-                            </p>
-                          )}
-                        </div>
-                      </>
+                    .map((usageTracking, index) => (
+                      <div key={`${usageTracking.feature}-${index}`} className="flex flex-col gap-2">
+                        <Label htmlFor="name">
+                          <div className="flex justify-between">
+                            {usageTracking.feature === "TICKETS"
+                              ? "Atendimentos"
+                              : usageTracking.feature === "AGENTS"
+                              ? "Agentes de IA"
+                              : usageTracking.feature === "INTEGRATIONS"
+                              ? "Integrações"
+                              : "Usuários"}{" "}
+                            <span>
+                              {usageTracking.currentUsage}/
+                              {usageTracking.isUnlimited ? "∞" : usageTracking.usageLimit}
+                            </span>
+                          </div>
+                        </Label>
+                        <Progress
+                          value={
+                            usageTracking.isUnlimited
+                              ? 100
+                              : (usageTracking.currentUsage / usageTracking.usageLimit) * 100
+                          }
+                          className=""
+                        />
+                        {form.formState.errors.name && (
+                          <p className="text-sm text-red-500">
+                            {form.formState.errors.name.message}
+                          </p>
+                        )}
+                      </div>
                     ))}
                 </div>
                 <div className="flex w-1/2 flex-col space-y-4 rounded-xl bg-primary p-6 shadow-lg">
@@ -166,7 +166,7 @@ export default function SettingsBillingPage() {
                   <h3 className="text-xl font-bold text-white">
                     Plano contratado:{" "}
                     {subscription?.planType === "FREE"
-                      ? "Teste Gratuito"
+                      ? "Gratuito"
                       : subscription?.planType === "ENTERPRISE"
                       ? "Empresarial"
                       : subscription?.planType === "ESSENTIALS"

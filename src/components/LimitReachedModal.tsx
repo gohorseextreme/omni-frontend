@@ -77,8 +77,43 @@ export function LimitReachedModal({
     router.push('/pricing');
   };
 
-  const formatLimit = (limit: number) => {
+  const formatLimit = (limit: number | boolean | string) => {
+    if (typeof limit === 'string') return limit;
+    if (typeof limit === 'boolean') return limit ? 'Ilimitado' : '0';
     return limit === -1 ? 'Ilimitado' : limit.toLocaleString();
+  };
+
+  // Get current limits from usageStats
+  const getCurrentLimit = () => {
+    if (!usageStats) return 0;
+    const usage = usageStats.usage[limitType];
+    return usage.isUnlimited ? 'Ilimitado' : usage.limit;
+  };
+
+  // Get recommended limits based on plan
+  const getRecommendedLimit = () => {
+    if (!recommendedPlan) return 'Ilimitado';
+    
+    // Define limits for each plan type
+    const planLimits = {
+      essencial: {
+        channels: 'Ilimitado',
+        aiAgents: 2,
+        monthlyAttendances: 'Ilimitado'
+      },
+      profissional: {
+        channels: 'Ilimitado', 
+        aiAgents: 'Ilimitado',
+        monthlyAttendances: 'Ilimitado'
+      },
+      empresarial: {
+        channels: 'Ilimitado',
+        aiAgents: 'Ilimitado', 
+        monthlyAttendances: 'Ilimitado'
+      }
+    };
+    
+    return planLimits[recommendedPlan.id as keyof typeof planLimits]?.[limitType] || 'Ilimitado';
   };
 
   return (
@@ -109,9 +144,9 @@ export function LimitReachedModal({
                 <h4 className="font-medium text-sm text-muted-foreground mb-2">Plano Atual</h4>
                 <div className="text-lg font-bold">{currentPlan.name}</div>
                 <div className="text-sm text-muted-foreground mt-1">
-                  {limitType === 'channels' && `${formatLimit(currentPlan.limits.channels)} canais`}
-                  {limitType === 'aiAgents' && `${formatLimit(currentPlan.limits.aiAgents)} agentes`}
-                  {limitType === 'monthlyAttendances' && `${currentPlan.limits.monthlyAttendances.toLocaleString()} atendimentos`}
+                  {limitType === 'channels' && `${formatLimit(getCurrentLimit())} canais`}
+                  {limitType === 'aiAgents' && `${formatLimit(getCurrentLimit())} agentes`}
+                  {limitType === 'monthlyAttendances' && `${formatLimit(getCurrentLimit())} atendimentos`}
                 </div>
               </div>
 
@@ -120,9 +155,9 @@ export function LimitReachedModal({
                 <h4 className="font-medium text-sm text-primary mb-2">Recomendado</h4>
                 <div className="text-lg font-bold text-primary">{recommendedPlan.name}</div>
                 <div className="text-sm text-primary/80 mt-1">
-                  {limitType === 'channels' && `${formatLimit(recommendedPlan.limits.channels)} canais`}
-                  {limitType === 'aiAgents' && `${formatLimit(recommendedPlan.limits.aiAgents)} agentes`}
-                  {limitType === 'monthlyAttendances' && `${recommendedPlan.limits.monthlyAttendances.toLocaleString()} atendimentos`}
+                  {limitType === 'channels' && `${formatLimit(getRecommendedLimit())} canais`}
+                  {limitType === 'aiAgents' && `${formatLimit(getRecommendedLimit())} agentes`}
+                  {limitType === 'monthlyAttendances' && `${formatLimit(getRecommendedLimit())} atendimentos`}
                 </div>
               </div>
             </div>

@@ -72,6 +72,7 @@ const groupTicketsByCustomer = (tickets: Ticket[]): TicketGroup[] => {
   });
 
   // Processar grupos para definir o status atual baseado no ticket mais recente
+  console.log("groups", groups);
   groups.forEach(group => {
     // Ordenar tickets por data da última atividade (mais recente primeiro)
     group.tickets.sort((a, b) => {

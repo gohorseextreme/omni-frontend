@@ -6,6 +6,7 @@ import {
   TicketMessage,
   TicketStatus,
   MessageType,
+  SenderType,
   TicketGroup,
 } from "@/types/ticket";
 import { useChat } from "@/components/ChatServiceProvider";
@@ -40,6 +41,120 @@ import { AudioMessage } from "./AudioMessage";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Team } from "@/types/team";
 import { emojiCategories } from "@/constants/EmojiCategories.const";
+
+// Componente para botão de reação
+function ReactionButton({ 
+  messageApiId, 
+  onReactionSelect,
+  isVisible 
+}: { 
+  messageApiId?: string;
+  onReactionSelect: (messageApiId: string, emoji: string) => void;
+  isVisible: boolean;
+}) {
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+
+  if (!messageApiId || !isVisible) return null;
+
+  const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+  const handleQuickReaction = (emoji: string) => {
+    onReactionSelect(messageApiId, emoji);
+  };
+
+  return (
+    <div className="relative">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={(e) => {
+          e.stopPropagation();
+          setShowEmojiPicker(!showEmojiPicker);
+        }}
+        className="h-8 w-8 p-0 bg-white/90 hover:bg-white hover:shadow-md transition-all duration-200"
+        title="Reagir à mensagem"
+      >
+        <Smile className="h-4 w-4 text-gray-600" />
+      </Button>
+
+      {/* Quick reactions */}
+      {showEmojiPicker && (
+        <div className="absolute bottom-full right-0 mb-2 bg-white border border-gray-200 rounded-lg shadow-lg p-2 z-10">
+          <div className="flex gap-1">
+            {quickEmojis.map((emoji, index) => (
+              <button
+                key={index}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleQuickReaction(emoji);
+                  setShowEmojiPicker(false);
+                }}
+                className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 rounded-md transition-colors text-lg"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Componente para exibir reações de uma mensagem
+function MessageReactions({ 
+  reactions
+}: { 
+  reactions: TicketMessage[]; 
+}) {
+  if (!reactions || reactions.length === 0) return null;
+
+  // Agrupar reações por emoji
+  const groupedReactions = reactions.reduce((acc, reaction) => {
+    const emoji = reaction.message;
+    if (!acc[emoji]) {
+      acc[emoji] = {
+        emoji,
+        count: 0,
+        senders: []
+      };
+    }
+    acc[emoji].count++;
+    acc[emoji].senders.push({
+      senderType: reaction.senderType,
+      senderName: reaction.senderName,
+      senderIdentifier: reaction.senderIdentifier
+    });
+    return acc;
+  }, {} as Record<string, {
+    emoji: string;
+    count: number;
+    senders: Array<{
+      senderType: string;
+      senderName?: string;
+      senderIdentifier: string;
+    }>;
+  }>);
+
+  return (
+    <div className="flex flex-wrap gap-1 mt-1 mb-1">
+      {Object.values(groupedReactions).map((reactionGroup, index) => (
+        <div
+          key={index}
+          className="inline-flex items-center gap-0.5 cursor-pointer"
+          title={`${reactionGroup.emoji} - ${reactionGroup.senders.map(s => s.senderName || s.senderIdentifier).join(', ')}`}
+        >
+          <span className="text-lg leading-none">{reactionGroup.emoji}</span>
+          {reactionGroup.count > 1 && (
+            <span className="text-gray-500 font-medium text-xs leading-none">
+              {reactionGroup.count}
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // Componente de separação entre tickets
 function TicketSeparator({ ticketId, createdAt }: { ticketId: number; createdAt: string }) {
@@ -257,6 +372,7 @@ export function Chat({
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
+  const [hoveredMessageIndex, setHoveredMessageIndex] = useState<number | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -270,10 +386,11 @@ export function Chat({
   const videoInputRef = useRef<HTMLInputElement>(null);
   const messageKeysRef = useRef<Set<string>>(new Set());
   const getMessageKey = (msg: TicketMessage) =>
+    msg.apiId || 
     msg.id?.toString() ||
     `${msg.senderIdentifier}-${new Date(msg.createdAt).getTime()}-${
       msg.message
-    }`;
+    }-${msg.messageType}`;
 
   // Usar o ticket passado diretamente ou o mais recente do grupo
   const currentTicket = ticket || (ticketGroup ? ticketGroup.tickets.reduce((latest, t) => {
@@ -367,7 +484,20 @@ export function Chat({
           };
           
           
-          setMessages((prev) => [...prev, messageWithTicketId]);
+          setMessages((prev) => {
+            // Se for uma reação, verificar se já existe uma reação temporária e removê-la
+            if (message.messageType === MessageType.REACTION && message.reactingTo) {
+              const filteredPrev = prev.filter(existingMsg => 
+                !(existingMsg.messageType === MessageType.REACTION &&
+                  existingMsg.reactingTo === message.reactingTo &&
+                  existingMsg.message === message.message &&
+                  existingMsg.senderType === message.senderType &&
+                  existingMsg.apiId?.startsWith('temp-reaction-'))
+              );
+              return [...filteredPrev, messageWithTicketId];
+            }
+            return [...prev, messageWithTicketId];
+          });
         }
       }
     });
@@ -665,6 +795,50 @@ export function Chat({
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
   };
 
+  // Função para enviar reação
+  const handleSendReaction = async (messageApiId: string, emoji: string) => {
+    if (!currentTicket) return;
+
+    try {
+      const response = await fetchApi(`/api/tickets/${currentTicket.id}/reactions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messageApiId,
+          reaction: emoji,
+          customerPhone: currentTicket.customer.phone,
+        }),
+      });
+
+      // Se a reação foi enviada com sucesso (201), atualizar estado em tempo real
+      if (response.status === 201) {
+        const tempReactionMessage: TicketMessage = {
+          id: Date.now(), // ID temporário
+          apiId: `temp-reaction-${Date.now()}`,
+          senderIdentifier: "USER",
+          ticketId: currentTicket.id,
+          message: emoji,
+          messageType: MessageType.REACTION,
+          senderType: SenderType.USER,
+          createdAt: new Date(),
+          reactingTo: messageApiId,
+        };
+
+        // Adicionar a reação temporária ao estado
+        const key = getMessageKey(tempReactionMessage);
+        if (!messageKeysRef.current.has(key)) {
+          messageKeysRef.current.add(key);
+          setMessages((prev) => [...prev, tempReactionMessage]);
+        }
+      }
+    } catch (error) {
+      console.error("Erro ao enviar reação:", error);
+      setError("Não foi possível enviar a reação. Tente novamente.");
+    }
+  };
+
   const MessageSkeleton = ({
     isFromUser,
     variant = "medium",
@@ -725,11 +899,39 @@ export function Chat({
     const color =
       message.senderType === "AI" || message.senderType === "OMNIFY"
         ? "bg-gradient-to-r from-purple-500 to-purple-600 text-white"
-        : message.senderType === "USER"
+        : message.senderType === SenderType.USER
         ? "bg-gradient-to-r from-primary to-purple-600 text-white"
         : "bg-white-pure border border-white-warm";
     return `${base} ${color} ${padding}`;
   };
+
+  // Processar reações - separar mensagens normais das reações
+  const { regularMessages, reactionsByMessageId } = useMemo(() => {
+    const regular: TicketMessage[] = [];
+    const reactions: Record<string, TicketMessage[]> = {};
+
+    messages.forEach(message => {
+      if (message.messageType === MessageType.REACTION && message.reactingTo) {
+        if (!reactions[message.reactingTo]) {
+          reactions[message.reactingTo] = [];
+        }
+        reactions[message.reactingTo].push(message);
+      } else {
+        regular.push(message);
+      }
+    });
+
+    return {
+      regularMessages: regular,
+      reactionsByMessageId: reactions
+    };
+  }, [messages]);
+
+  // Verificar se o atendimento está ativo para mostrar botões de reação
+  const isTicketActive = currentTicket && (
+    currentTicket.status === TicketStatus.IN_PROGRESS || 
+    currentTicket.status === TicketStatus.AI
+  );
 
   if (!currentTicket) {
     return <div>Nenhum ticket selecionado</div>;
@@ -839,10 +1041,10 @@ export function Chat({
           </div>
         ) : (
           <div className="space-y-4">
-            {messages.map((message, index) => {
+            {regularMessages.map((message, index) => {
               // Verificar se precisa exibir separador de ticket
               const currentMessage = message as TicketMessage & { ticketId: number };
-              const previousMessage = index > 0 ? (messages[index - 1] as TicketMessage & { ticketId: number }) : null;
+              const previousMessage = index > 0 ? (regularMessages[index - 1] as TicketMessage & { ticketId: number }) : null;
               
               
               // Lógica para separador: NUNCA mostrar se há apenas um ticket
@@ -893,18 +1095,20 @@ export function Chat({
                     <div
                       ref={scrollRef}
                       className={`flex ${
-                        message.senderType === "AI" ||
-                        message.senderType === "USER" ||
-                        message.senderType === "OMNIFY"
-                          ? "justify-end"
-                          : "justify-start"
-                      }`}
-                    >
+                          message.senderType === SenderType.AI ||
+                          message.senderType === SenderType.USER ||
+                          message.senderType === SenderType.OMNIFY
+                            ? "justify-end"
+                            : "justify-start"
+                        } group relative`}
+                        onMouseEnter={() => setHoveredMessageIndex(index)}
+                        onMouseLeave={() => setHoveredMessageIndex(null)}
+                      >
                       <div
-                        className={`flex items-end gap-2 max-w-[70%] ${
-                          message.senderType === "AI" ||
-                          message.senderType === "USER" ||
-                          message.senderType === "OMNIFY"
+                        className={`flex items-end gap-2 max-w-[70%] relative ${
+                          message.senderType === SenderType.AI ||
+                          message.senderType === SenderType.USER ||
+                          message.senderType === SenderType.OMNIFY
                             ? "flex-row-reverse"
                             : "flex-row"
                         }`}
@@ -912,10 +1116,10 @@ export function Chat({
                         {/* Avatar do remetente */}
                         <div
                           className={`w-8 h-8 min-w-8 rounded-full flex items-center justify-center text-white text-xs font-semibold ${
-                            message.senderType === "AI" ||
-                            message.senderType === "OMNIFY"
+                            message.senderType === SenderType.AI ||
+                            message.senderType === SenderType.OMNIFY
                               ? "bg-gradient-to-r from-purple-500 to-purple-600"
-                              : message.senderType === "USER"
+                              : message.senderType === SenderType.USER
                               ? "bg-gradient-to-r from-primary to-secondary"
                               : "bg-gradient-to-r from-gray-400 to-gray-500"
                           }`}
@@ -923,7 +1127,7 @@ export function Chat({
                           {message.senderType === "AI" ||
                           message.senderType === "OMNIFY" ? (
                             <Bot className="w-4 h-4" />
-                          ) : message.senderType === "USER" ? (
+                          ) : message.senderType === SenderType.USER ? (
                             <User className="w-4 h-4" />
                           ) : (
                             <Image
@@ -952,7 +1156,7 @@ export function Chat({
                                     message.senderType === "AI" ||
                                     message.senderType === "OMNIFY"
                                       ? "ai"
-                                      : message.senderType === "USER"
+                                      : message.senderType === SenderType.USER
                                       ? "user"
                                       : "default"
                                   }
@@ -960,7 +1164,7 @@ export function Chat({
                                 <p
                                   className={`text-xs ${
                                     message.senderType === "AI" ||
-                                    message.senderType === "USER" ||
+                                    message.senderType === SenderType.USER ||
                                     message.senderType === "OMNIFY"
                                       ? "text-white/70"
                                       : "text-muted-foreground"
@@ -981,7 +1185,7 @@ export function Chat({
                                 <p
                                   className={`text-xs ${
                                     message.senderType === "AI" ||
-                                    message.senderType === "USER" ||
+                                    message.senderType === SenderType.USER ||
                                     message.senderType === "OMNIFY"
                                       ? "text-white/70"
                                       : "text-muted-foreground"
@@ -1010,7 +1214,7 @@ export function Chat({
                                 <p
                                   className={`text-xs mt-2 ${
                                     message.senderType === "AI" ||
-                                    message.senderType === "USER" ||
+                                    message.senderType === SenderType.USER ||
                                     message.senderType === "OMNIFY"
                                       ? "text-white/70"
                                       : "text-muted-foreground"
@@ -1022,9 +1226,46 @@ export function Chat({
                             )}
                           </div>
                         </div>
+
+                        {/* Botão de reação - aparece no hover para qualquer mensagem */}
+                        {hoveredMessageIndex === index && isTicketActive && (
+                          <div className={`absolute top-1/2 -translate-y-1/2 z-50 ${
+                            message.senderType === SenderType.AI ||
+                            message.senderType === SenderType.USER ||
+                            message.senderType === SenderType.OMNIFY
+                              ? "-left-10" // à esquerda para mensagens do usuário/agente (lado direito da tela)
+                              : "-right-10" // à direita para mensagens do cliente (lado esquerdo da tela)
+                          }`}>
+                            <ReactionButton
+                              messageApiId={(message as TicketMessage & { apiId?: string }).apiId || `temp-${message.id || index}`}
+                              onReactionSelect={handleSendReaction}
+                              isVisible={true}
+                            />
+                          </div>
+                        )}
                       </div>
+                      
                     </div>
+                    
                   )}
+                  
+                  {/* Exibir reações se existirem - fora da div da mensagem para aparecer embaixo */}
+                  {message.messageType !== "COMMENT" && (() => {
+                    const msg = message as TicketMessage & { apiId?: string };
+                    return msg.apiId && reactionsByMessageId[msg.apiId] && (
+                      <div className={`mt-1 ${
+                        message.senderType === "AI" ||
+                        message.senderType === SenderType.USER ||
+                        message.senderType === "OMNIFY"
+                          ? "flex justify-end"
+                          : "flex justify-start"
+                      }`}>
+                        <MessageReactions 
+                          reactions={reactionsByMessageId[msg.apiId]}
+                        />
+                      </div>
+                    );
+                  })()}
                 </React.Fragment>
               );
             })}

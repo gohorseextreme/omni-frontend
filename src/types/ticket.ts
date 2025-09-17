@@ -22,6 +22,7 @@ export enum MessageType {
   PVT = "PVT",
   VIDEO = "VIDEO",
   COMMENT = "COMMENT",
+  REACTION = "REACTION",
 }
 
 export enum SenderType {
@@ -53,6 +54,7 @@ export interface Ticket {
 
 export interface TicketMessage {
   id?: number;
+  apiId?: string;
   senderIdentifier: string;
   ticketId: number;
   message: string;
@@ -60,6 +62,7 @@ export interface TicketMessage {
   senderName?: string;
   senderType: SenderType;
   createdAt: Date;
+  reactingTo?: string; // apiId da mensagem que foi reagida (usado quando messageType === REACTION)
 }
 
 export interface TransferTicketDto {

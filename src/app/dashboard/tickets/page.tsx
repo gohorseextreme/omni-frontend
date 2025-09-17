@@ -9,7 +9,7 @@ import { fetchApi } from "@/lib/fetchApi";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
-import { useBilling } from "@/contexts/BillingContext";
+// import { useBilling } from "@/contexts/BillingContext";
 import "../../globals.css";
 
 function TicketsPageContent() {
@@ -20,7 +20,7 @@ function TicketsPageContent() {
   );
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const { user } = useAuth();
-  const { isOpenBanner } = useBilling();
+  // const { isOpenBanner } = useBilling();
   const searchParams = useSearchParams();
 
   useEffect(() => {
@@ -126,7 +126,7 @@ function TicketsPageContent() {
   return (
     <div
       className={`flex ${
-        isOpenBanner ? "h-[calc(100vh-50px)]" : "h-screen"
+        false ? "h-[calc(100vh-50px)]" : "h-screen"
       } ml-16 bg-gradient-to-br from-background to-white-muted`}
     >
       {/* Nível 2: Listagem de Atendimentos */}
