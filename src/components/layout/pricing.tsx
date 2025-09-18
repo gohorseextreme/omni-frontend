@@ -81,10 +81,11 @@ interface PricingSectionProps {
   selectedPlan?: string;
   hideHeader?: boolean;
   isCheckoutMode?: boolean;
+  showOnlySelectedPlan?: boolean;
   onPlanSelect?: (planTitle: string, userCount: number) => void;
 }
 
-export const PricingSection = ({ userCount = 1, selectedPlan, hideHeader = false, isCheckoutMode = false, onPlanSelect }: PricingSectionProps) => {
+export const PricingSection = ({ userCount = 1, selectedPlan, hideHeader = false, isCheckoutMode = false, showOnlySelectedPlan = false, onPlanSelect }: PricingSectionProps) => {
   return (
     <section id="pricing" className={hideHeader ? "p-0" : "p-24 sm:p-32"}>
       {!hideHeader && (
@@ -103,8 +104,10 @@ export const PricingSection = ({ userCount = 1, selectedPlan, hideHeader = false
         </>
       )}
 
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-4">
-        {plans.map(
+      <div className={`grid gap-8 lg:gap-4 ${showOnlySelectedPlan ? 'grid-cols-1 max-w-md mx-auto' : 'md:grid-cols-2 lg:grid-cols-3'}`}>
+        {plans
+          .filter(plan => showOnlySelectedPlan ? plan.title.toLowerCase() === selectedPlan?.toLowerCase() : true)
+          .map(
           ({
             title,
             popular,

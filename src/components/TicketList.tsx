@@ -16,6 +16,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useChat } from "@/components/ChatServiceProvider";
 import { TicketCardSkeleton, TicketGroupCard } from "./TicketCard";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useAuth } from "@/hooks/useAuth";
+import { DataPagination } from "@/components/ui/data-pagination";
 import Link from "next/link";
 import "../app/globals.css";
 import {
@@ -36,12 +38,18 @@ const groupTicketsByCustomer = (tickets: Ticket[]): TicketGroup[] => {
   const groups = new Map<number, TicketGroup>();
 
   tickets.forEach(ticket => {
+    // Verificar se customer existe antes de acessar suas propriedades
+    if (!ticket.customer || !ticket.customer.id) {
+      console.warn('Ticket sem customer válido encontrado:', ticket.id);
+      return; // Pular este ticket
+    }
+    
     const customerId = ticket.customer.id;
     
     if (!groups.has(customerId)) {
       groups.set(customerId, {
         customerId,
-        customer: ticket.customer,
+        customer: ticket.customer!,
         tickets: [],
         lastActivity: new Date(ticket.createdAt),
         unreadCount: 0,
@@ -140,7 +148,41 @@ export function TicketList({
   const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
   const [teamFilter, setTeamFilter] = useState<number | null>(null);
   const [userFilter, setUserFilter] = useState<number | null>(null);
+  
+  // Estados de paginação para cada tab
+  const [currentPageAI, setCurrentPageAI] = useState(1);
+  const [currentPageInProgress, setCurrentPageInProgress] = useState(1);
+  const [currentPageClosed, setCurrentPageClosed] = useState(1);
+  
   const { onNewMessage, onNewTicket, getUnreadCount } = useChat();
+  const { user } = useAuth();
+
+  // Constante para itens por página
+  const ITEMS_PER_PAGE = 10;
+
+  // Função para verificar se deve mostrar grupos de prioridade
+    const shouldShowPriorityGroups = () => {
+    return (user as unknown as {subscription?: {planType?: string, status?: string}})?.subscription?.planType === "ENTERPRISE" && 
+           (user as unknown as {subscription?: {planType?: string, status?: string}})?.subscription?.status === "ACTIVE";
+  };
+
+  // Funções de paginação
+  const getTotalPages = (itemsCount: number) => {
+    return Math.ceil(itemsCount / ITEMS_PER_PAGE);
+  };
+
+  const getPaginatedItems = (items: TicketGroup[], currentPage: number): TicketGroup[] => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    return items.slice(startIndex, endIndex);
+  };
+
+  const resetPaginationOnSearch = useCallback(() => {
+    setCurrentPageAI(1);
+    setCurrentPageInProgress(1);
+    setCurrentPageClosed(1);
+  }, []);
+
 
   const priorities = [
     { value: "CRITICAL", label: "🔴 Crítica" },
@@ -156,7 +198,7 @@ export function TicketList({
     ).values()
   ).map((t) => ({
     id: t.areaId,
-    name: t.areaId ? `${t.area.name}` : `Equipe desconhecida`,
+    name: t.areaId ? `${t.area?.name || 'Equipe'}` : `Equipe desconhecida`,
   }));
   const users = Array.from(
     new Map(
@@ -166,7 +208,7 @@ export function TicketList({
     ).values()
   ).map((t) => ({
     id: t.userId,
-    name: t.userId ? `${t.user.name}` : `Usuário desconhecido`,
+    name: t.userId ? `${t.user?.name || 'Usuário'}` : `Usuário desconhecido`,
   }));
 
   const clearFilters = () => {
@@ -307,6 +349,11 @@ export function TicketList({
   useEffect(() => {
     loadTickets(debouncedSearchTerm);
   }, [selectedTab, debouncedSearchTerm, loadTickets]);
+
+  // Reset pagination when search or filters change
+  useEffect(() => {
+    resetPaginationOnSearch();
+  }, [debouncedSearchTerm, priorityFilter, teamFilter, userFilter, resetPaginationOnSearch]);
 
   useEffect(() => {
     if (refreshTrigger !== undefined && refreshTrigger > 0) {
@@ -605,167 +652,269 @@ export function TicketList({
 
           <TabsContent
             value={TicketStatus.AI}
-            className="mt-4 flex-1 overflow-y-auto"
+            className="mt-4 flex-1 flex flex-col"
           >
-            <div className="flex flex-col gap-3 w-full px-2 h-2">
-              {isLoading ? (
-                Array.from({ length: 3 }).map((_, index) => (
-                  <TicketCardSkeleton key={`ai-skeleton-${index}`} />
-                ))
-              ) : groupsToDisplay.length > 0 ? (
-                (() => {
-                  const inProgressGroups = groupsToDisplay;
-                  const groupedByPriority =
-                    groupTicketGroupsByPriority(inProgressGroups);
+            <div className="flex-1 overflow-y-auto">
+              <div className="flex flex-col gap-3 w-full px-2 h-2">
+                {isLoading ? (
+                  Array.from({ length: 3 }).map((_, index) => (
+                    <TicketCardSkeleton key={`ai-skeleton-${index}`} />
+                  ))
+                ) : groupsToDisplay.length > 0 ? (
+                  (() => {
+                    const inProgressGroups = groupsToDisplay;
+                    
+                    if (shouldShowPriorityGroups()) {
+                      const groupedByPriority =
+                        groupTicketGroupsByPriority(inProgressGroups);
 
-                  return (
-                    <div className="space-y-6">
-                      {Object.entries(groupedByPriority).map(
-                        ([priority, groups]) => {
-                          if (groups.length === 0) return null;
+                      return (
+                        <div className="space-y-6">
+                          {Object.entries(groupedByPriority).map(
+                            ([priority, groups]) => {
+                              if (groups.length === 0) return null;
+                              
+                              const paginatedGroups = getPaginatedItems(groups, currentPageAI);
 
-                          return (
-                            <div key={priority} className="space-y-3">
-                              <div className="flex items-center gap-2 px-2">
-                                <h3 className="text-sm font-semibold text-muted-foreground">
-                                  {getPriorityLabel(
-                                    priority as TicketPriorityLevel
-                                  )}
-                                </h3>
-                                <div className="flex-1 h-px bg-white-warm"></div>
-                                <span className="text-xs text-muted-foreground">
-                                  {groups.length} conversa
-                                  {groups.length !== 1 ? "s" : ""}
-                                </span>
-                              </div>
-                              {groups.map((group) => (
-                                <TicketGroupCard
-                                  key={group.customerId}
-                                  group={group}
-                                  selected={selectedTicket?.customer.id === group.customerId}
-                                  highlighted={
-                                    group.tickets.some(ticket => highlightedTicketId === ticket.id)
-                                  }
-                                  onSelect={onTicketGroupSelect}
-                                />
-                              ))}
-                            </div>
-                          );
-                        }
-                      )}
-                    </div>
-                  );
-                })()
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">
-                    Nenhum atendimento em andamento
-                  </p>
-                </div>
-              )}
+                              return (
+                                <div key={priority} className="space-y-3">
+                                  <div className="flex items-center gap-2 px-2">
+                                    <h3 className="text-sm font-semibold text-muted-foreground">
+                                      {getPriorityLabel(
+                                        priority as TicketPriorityLevel
+                                      )}
+                                    </h3>
+                                    <div className="flex-1 h-px bg-white-warm"></div>
+                                    <span className="text-xs text-muted-foreground">
+                                      {groups.length} conversa
+                                      {groups.length !== 1 ? "s" : ""}
+                                    </span>
+                                  </div>
+                                  {paginatedGroups.map((group) => (
+                                    <TicketGroupCard
+                                      key={group.customerId}
+                                      group={group}
+                                      selected={selectedTicket?.customer?.id === group.customerId}
+                                      highlighted={
+                                        group.tickets.some((ticket: Ticket) => highlightedTicketId === ticket.id)
+                                      }
+                                      onSelect={onTicketGroupSelect}
+                                    />
+                                  ))}
+                                </div>
+                              );
+                            }
+                          )}
+                        </div>
+                      );
+                    } else {
+                      // Para planos não ENTERPRISE, mostrar lista simples ordenada por prioridade
+                      const sortedGroups = sortTicketGroupsByPriority(inProgressGroups);
+                      const paginatedGroups = getPaginatedItems(sortedGroups, currentPageAI);
+                      
+                      return (
+                        <div className="space-y-3">
+                          {paginatedGroups.map((group) => (
+                            <TicketGroupCard
+                              key={group.customerId}
+                              group={group}
+                              selected={selectedTicket?.customer?.id === group.customerId}
+                              highlighted={
+                                group.tickets.some((ticket: Ticket) => highlightedTicketId === ticket.id)
+                              }
+                              onSelect={onTicketGroupSelect}
+                            />
+                          ))}
+                        </div>
+                      );
+                    }
+                  })()
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">
+                      Nenhum atendimento em andamento
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
+            
+            {!isLoading && groupsToDisplay.length > 0 && (
+              <div className="mt-4 px-2">
+                <DataPagination
+                  currentPage={currentPageAI}
+                  totalPages={getTotalPages(groupsToDisplay.length)}
+                  totalItems={groupsToDisplay.length}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                  onPageChange={setCurrentPageAI}
+                  showItemsPerPage={false}
+                  showingText="conversas"
+                  variant="compact"
+                />
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent
             value={TicketStatus.IN_PROGRESS}
-            className="mt-4 flex-1 overflow-y-auto"
+            className="mt-4 flex-1 flex flex-col"
           >
-            <div className="flex flex-col gap-3 w-full px-2 h-2">
-              {isLoading ? (
-                Array.from({ length: 3 }).map((_, index) => (
-                  <TicketCardSkeleton key={`progress-skeleton-${index}`} />
-                ))
-              ) : groupsToDisplay.length > 0 ? (
-                (() => {
-                  const progressGroups = groupsToDisplay;
-                  const sortedGroups = sortTicketGroupsByPriority(progressGroups);
+            <div className="flex-1 overflow-y-auto">
+              <div className="flex flex-col gap-3 w-full px-2 h-2">
+                {isLoading ? (
+                  Array.from({ length: 3 }).map((_, index) => (
+                    <TicketCardSkeleton key={`progress-skeleton-${index}`} />
+                  ))
+                ) : groupsToDisplay.length > 0 ? (
+                  (() => {
+                    const progressGroups = groupsToDisplay;
+                    const sortedGroups = sortTicketGroupsByPriority(progressGroups);
+                    const paginatedGroups = getPaginatedItems(sortedGroups, currentPageInProgress);
 
-                  return (
-                    <div className="space-y-3">
-                      {sortedGroups.map((group) => (
-                        <TicketGroupCard
-                          key={group.customerId}
-                          group={group}
-                          selected={selectedTicket?.customer.id === group.customerId}
-                          highlighted={
-                            group.tickets.some(ticket => highlightedTicketId === ticket.id)
-                          }
-                          onSelect={onTicketGroupSelect}
-                        />
-                      ))}
-                    </div>
-                  );
-                })()
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">
-                    Nenhum atendimento aberto
-                  </p>
-                </div>
-              )}
+                    return (
+                      <div className="space-y-3">
+                        {paginatedGroups.map((group) => (
+                          <TicketGroupCard
+                            key={group.customerId}
+                            group={group}
+                            selected={selectedTicket?.customer?.id === group.customerId}
+                            highlighted={
+                              group.tickets.some((ticket: Ticket) => highlightedTicketId === ticket.id)
+                            }
+                            onSelect={onTicketGroupSelect}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">
+                      Nenhum atendimento aberto
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
+            
+            {!isLoading && groupsToDisplay.length > 0 && (
+              <div className="mt-4 px-2">
+                <DataPagination
+                  currentPage={currentPageInProgress}
+                  totalPages={getTotalPages(groupsToDisplay.length)}
+                  totalItems={groupsToDisplay.length}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                  onPageChange={setCurrentPageInProgress}
+                  showItemsPerPage={false}
+                  showingText="conversas"
+                  variant="compact"
+                />
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent
             value={TicketStatus.CLOSED}
-            className="mt-4 flex-1 overflow-y-auto"
+            className="mt-4 flex-1 flex flex-col"
           >
-            <div className="flex flex-col gap-3 w-full px-2 h-2">
-              {isLoading ? (
-                Array.from({ length: 3 }).map((_, index) => (
-                  <TicketCardSkeleton key={`closed-skeleton-${index}`} />
-                ))
-              ) : groupsToDisplay.length > 0 ? (
-                (() => {
-                  const closedGroups = groupsToDisplay;
-                  const groupedByPriority = groupTicketGroupsByPriority(closedGroups);
+            <div className="flex-1 overflow-y-auto">
+              <div className="flex flex-col gap-3 w-full px-2 h-2">
+                {isLoading ? (
+                  Array.from({ length: 3 }).map((_, index) => (
+                    <TicketCardSkeleton key={`closed-skeleton-${index}`} />
+                  ))
+                ) : groupsToDisplay.length > 0 ? (
+                  (() => {
+                    const closedGroups = groupsToDisplay;
+                    
+                    if (shouldShowPriorityGroups()) {
+                      const groupedByPriority = groupTicketGroupsByPriority(closedGroups);
 
-                  return (
-                    <div className="space-y-6">
-                      {Object.entries(groupedByPriority).map(
-                        ([priority, groups]) => {
-                          if (groups.length === 0) return null;
+                      return (
+                        <div className="space-y-6">
+                          {Object.entries(groupedByPriority).map(
+                            ([priority, groups]) => {
+                              if (groups.length === 0) return null;
+                              
+                              const paginatedGroups = getPaginatedItems(groups, currentPageClosed);
 
-                          return (
-                            <div key={priority} className="space-y-3">
-                              <div className="flex items-center gap-2 px-2">
-                                <h3 className="text-sm font-semibold text-muted-foreground">
-                                  {getPriorityLabel(
-                                    priority as TicketPriorityLevel
-                                  )}
-                                </h3>
-                                <div className="flex-1 h-px bg-white-warm"></div>
-                                <span className="text-xs text-muted-foreground">
-                                  {groups.length} conversa
-                                  {groups.length !== 1 ? "s" : ""}
-                                </span>
-                              </div>
-                              {groups.map((group) => (
-                                <TicketGroupCard
-                                  key={group.customerId}
-                                  group={group}
-                                  selected={selectedTicket?.customer.id === group.customerId}
-                                  highlighted={
-                                    group.tickets.some(ticket => highlightedTicketId === ticket.id)
-                                  }
-                                  onSelect={onTicketGroupSelect}
-                                />
-                              ))}
-                            </div>
-                          );
-                        }
-                      )}
-                    </div>
-                  );
-                })()
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">
-                    Nenhum atendimento fechado
-                  </p>
-                </div>
-              )}
+                              return (
+                                <div key={priority} className="space-y-3">
+                                  <div className="flex items-center gap-2 px-2">
+                                    <h3 className="text-sm font-semibold text-muted-foreground">
+                                      {getPriorityLabel(
+                                        priority as TicketPriorityLevel
+                                      )}
+                                    </h3>
+                                    <div className="flex-1 h-px bg-white-warm"></div>
+                                    <span className="text-xs text-muted-foreground">
+                                      {groups.length} conversa
+                                      {groups.length !== 1 ? "s" : ""}
+                                    </span>
+                                  </div>
+                                  {paginatedGroups.map((group) => (
+                                    <TicketGroupCard
+                                      key={group.customerId}
+                                      group={group}
+                                      selected={selectedTicket?.customer?.id === group.customerId}
+                                      highlighted={
+                                        group.tickets.some((ticket: Ticket) => highlightedTicketId === ticket.id)
+                                      }
+                                      onSelect={onTicketGroupSelect}
+                                    />
+                                  ))}
+                                </div>
+                              );
+                            }
+                          )}
+                        </div>
+                      );
+                    } else {
+                      // Para planos não ENTERPRISE, mostrar lista simples ordenada por prioridade
+                      const sortedGroups = sortTicketGroupsByPriority(closedGroups);
+                      const paginatedGroups = getPaginatedItems(sortedGroups, currentPageClosed);
+                      
+                      return (
+                        <div className="space-y-3">
+                          {paginatedGroups.map((group) => (
+                            <TicketGroupCard
+                              key={group.customerId}
+                              group={group}
+                              selected={selectedTicket?.customer?.id === group.customerId}
+                              highlighted={
+                                group.tickets.some((ticket: Ticket) => highlightedTicketId === ticket.id)
+                              }
+                              onSelect={onTicketGroupSelect}
+                            />
+                          ))}
+                        </div>
+                      );
+                    }
+                  })()
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">
+                      Nenhum atendimento fechado
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
+            
+            {!isLoading && groupsToDisplay.length > 0 && (
+              <div className="mt-4 px-2">
+                <DataPagination
+                  currentPage={currentPageClosed}
+                  totalPages={getTotalPages(groupsToDisplay.length)}
+                  totalItems={groupsToDisplay.length}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                  onPageChange={setCurrentPageClosed}
+                  showItemsPerPage={false}
+                  showingText="conversas"
+                  variant="compact"
+                />
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </div>

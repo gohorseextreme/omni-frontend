@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { formatPhoneNumber } from "@/lib/utils";
-import { Bot, Volume2, Image as ImageIcon, Video } from "lucide-react";
+import { Bot, Volume2, Image as ImageIcon, Video, User } from "lucide-react";
 import { Ticket, TicketStatus, TicketGroup } from "@/types/ticket";
 import { useChat } from "@/components/ChatServiceProvider";
 import "../app/globals.css";
@@ -94,6 +94,47 @@ const formatDuration = (duration: number): string => {
   const minutes = Math.floor(duration / 60);
   const seconds = Math.floor(duration % 60);
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+};
+
+// Função para renderizar nome do cliente com fallback visual
+const renderCustomerName = (customerName?: string, phone?: string) => {
+  if (!customerName || customerName.trim() === "") {
+    const formattedPhone = formatPhoneNumber(phone || "");
+    const phoneDisplay = formattedPhone || "Número não informado";
+    
+    return (
+      <div className="flex items-center gap-1.5">
+        <User className="h-3.5 w-3.5 text-muted-foreground" />
+        <span className="text-muted-foreground italic text-sm">
+          Cliente <br /> {phoneDisplay}
+        </span>
+      </div>
+    );
+  }
+  
+  const displayName = customerName.length > 15 
+    ? customerName.substring(0, 15) + "..." 
+    : customerName;
+    
+  return (
+    <span className="font-semibold text-foreground">
+      {displayName}
+    </span>
+  );
+};
+
+// Função para obter avatar do cliente com fallback visual
+const getCustomerAvatar = (customerName?: string, profilePicture?: string) => {
+  if (profilePicture) {
+    return profilePicture;
+  }
+  
+  if (!customerName || customerName.trim() === "") {
+    // Avatar padrão para clientes sem nome
+    return `https://avatar.vercel.sh/cliente-anonimo.png?text=?`;
+  }
+  
+  return `https://avatar.vercel.sh/${customerName}.png`;
 };
 
 export function TicketCard({
@@ -217,11 +258,8 @@ export function TicketCard({
         <div className="flex items-center gap-4">
           <div className="relative">
             <Image
-              src={
-                ticket.customer.profilePicture ||
-                `https://avatar.vercel.sh/${ticket.customer.name || "User"}.png`
-              }
-              alt={ticket.customer.name}
+              src={getCustomerAvatar(ticket.customer?.name, ticket.customer?.profilePicture)}
+              alt={ticket.customer?.name || "Cliente"}
               width={40}
               height={40}
               className="rounded-full border-2 border-white-warm"
@@ -237,15 +275,15 @@ export function TicketCard({
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="font-semibold text-foreground">
-                {ticket.customer.name.length > 15
-                  ? ticket.customer.name.substring(0, 15) + "..."
-                  : ticket.customer.name}
+              <h3>
+                {renderCustomerName(ticket.customer?.name, ticket.customer?.phone)}
               </h3>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {formatPhoneNumber(ticket.customer.phone || "")}
-            </p>
+            {ticket.customer?.name && ticket.customer.name.trim() !== "" && (
+              <p className="text-xs text-muted-foreground">
+                {formatPhoneNumber(ticket.customer?.phone || "")}
+              </p>
+            )}
           </div>
         </div>
         <div className="text-xs text-muted-foreground flex flex-col gap-2 items-end">
@@ -388,17 +426,17 @@ export function TicketGroupCard({
     if (!mostRecentTicket) return TicketStatus.CLOSED;
     
     // Se o ticket mais recente for AI, mostrar como AI
-    if (mostRecentTicket.status === TicketStatus.AI) {
+    if (mostRecentTicket?.status === TicketStatus.AI) {
       return TicketStatus.AI;
     }
     
     // Se for IN_PROGRESS com usuário ou área, consideramos como "Em Andamento" (AI na nossa lógica de tabs)
-    if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && (mostRecentTicket.userId || mostRecentTicket.areaId)) {
+    if (mostRecentTicket?.status === TicketStatus.IN_PROGRESS && (mostRecentTicket.userId || mostRecentTicket.areaId)) {
       return TicketStatus.AI;
     }
     
     // Se for IN_PROGRESS sem usuário e sem área, é "Aberto"
-    if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && !mostRecentTicket.userId && !mostRecentTicket.areaId) {
+    if (mostRecentTicket?.status === TicketStatus.IN_PROGRESS && !mostRecentTicket.userId && !mostRecentTicket.areaId) {
       return TicketStatus.IN_PROGRESS;
     }
     
@@ -409,15 +447,15 @@ export function TicketGroupCard({
   const getGroupStatusText = () => {
     if (!mostRecentTicket) return "Fechado";
     
-    if (mostRecentTicket.status === TicketStatus.AI) {
+    if (mostRecentTicket?.status === TicketStatus.AI) {
       return <span className="flex items-center gap-1"><Bot className="h-3 w-3" />IA</span>;
     }
     
-    if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && (mostRecentTicket.userId || mostRecentTicket.areaId)) {
+    if (mostRecentTicket?.status === TicketStatus.IN_PROGRESS && (mostRecentTicket.userId || mostRecentTicket.areaId)) {
       return "Em Andamento";
     }
     
-    if (mostRecentTicket.status === TicketStatus.IN_PROGRESS && !mostRecentTicket.userId && !mostRecentTicket.areaId) {
+    if (mostRecentTicket?.status === TicketStatus.IN_PROGRESS && !mostRecentTicket.userId && !mostRecentTicket.areaId) {
       return "Aberto";
     }
     
@@ -504,19 +542,16 @@ export function TicketGroupCard({
         <div className="flex items-center gap-4">
           <div className="relative">
             <Image
-              src={
-                group.customer.profilePicture ||
-                `https://avatar.vercel.sh/${group.customer.name || "User"}.png`
-              }
-              alt={group.customer.name}
+              src={getCustomerAvatar(group.customer?.name, group.customer?.profilePicture)}
+              alt={group.customer?.name || "Cliente"}
               width={40}
               height={40}
               className="rounded-full border-2 border-white-warm"
             />
             <div className="absolute -bottom-1 -right-1 rounded-full bg-white-pure p-0.5">
               <Image
-                src={socialIcons[mostRecentTicket.channel]}
-                alt={mostRecentTicket.channel}
+                src={socialIcons[mostRecentTicket?.channel || 'whatsapp']}
+                alt={mostRecentTicket?.channel || 'whatsapp'}
                 width={14}
                 height={14}
               />
@@ -530,15 +565,15 @@ export function TicketGroupCard({
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="font-semibold text-foreground">
-                {group.customer.name.length > 15
-                  ? group.customer.name.substring(0, 15) + "..."
-                  : group.customer.name}
+              <h3>
+                {renderCustomerName(group.customer?.name, group.customer?.phone)}
               </h3>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {formatPhoneNumber(group.customer.phone || "")}
-            </p>
+            {group.customer?.name && group.customer.name.trim() !== "" && (
+              <p className="text-xs text-muted-foreground">
+                {formatPhoneNumber(group.customer?.phone || "")}
+              </p>
+            )}
           </div>
         </div>
         <div className="text-xs text-muted-foreground flex flex-col gap-2 items-end">
