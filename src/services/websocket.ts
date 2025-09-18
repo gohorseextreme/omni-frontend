@@ -5,7 +5,7 @@ import { WebSocketEvents } from "@/types/chat";
 class WebSocketService {
   private socket: Socket | null = null;
   private url =
-    process.env.NEXT_PUBLIC_WEBSOCKET_URL || "http://192.168.15.6:3001";
+    process.env.NEXT_PUBLIC_WEBSOCKET_URL || "http://localhost:3001";
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 3;
   private reconnectTimeout: NodeJS.Timeout | null = null;
@@ -89,6 +89,16 @@ class WebSocketService {
         (update: WebSocketEvents["ticket_updated"]) => {
           window.dispatchEvent(
             new CustomEvent("ticketUpdated", { detail: update })
+          );
+        }
+      );
+
+      this.socket.on(
+        "suggestions",
+        (data: WebSocketEvents["suggestions"]) => {
+          console.log("🤖 WebSocketService: Sugestões recebidas pelo socket:", data);
+          window.dispatchEvent(
+            new CustomEvent("suggestions", { detail: data })
           );
         }
       );
@@ -182,6 +192,23 @@ class WebSocketService {
 
     return () => {
       window.removeEventListener("ticketUpdated", handler as EventListener);
+    };
+  }
+
+  /**
+   * Registra listener para sugestões de IA
+   */
+  onSuggestions(
+    callback: (data: WebSocketEvents["suggestions"]) => void
+  ) {
+    const handler = (event: CustomEvent<WebSocketEvents["suggestions"]>) => {
+      callback(event.detail);
+    };
+
+    window.addEventListener("suggestions", handler as EventListener);
+
+    return () => {
+      window.removeEventListener("suggestions", handler as EventListener);
     };
   }
 

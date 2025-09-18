@@ -359,6 +359,7 @@ export function Chat({
   handleTransferTicket,
   onTicketUpdated,
 }: ChatProps) {
+  
   const { user } = useAuth();
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
@@ -383,6 +384,8 @@ export function Chat({
   const [hoveredMessageIndex, setHoveredMessageIndex] = useState<number | null>(null);
   const [attendingUser, setAttendingUser] = useState<{id: number, name: string, email: string} | null>(null);
   const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
+  const [pendingSuggestions, setPendingSuggestions] = useState<{ticketId: number, suggestions: string[]} | null>(null);
+
 
   // Funções para gerenciar armazenamento local das sugestões por ticket
   const getSuggestionsStorageKey = (ticketId: number) => `ai_suggestions_${ticketId}`;
@@ -407,11 +410,15 @@ export function Chat({
     try {
       const key = getSuggestionsStorageKey(ticketId);
       const stored = localStorage.getItem(key);
+      
       if (stored) {
         const { suggestions, timestamp } = JSON.parse(stored);
+        
         // Manter sugestões por 24 horas
         const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-        if (Date.now() - timestamp < TWENTY_FOUR_HOURS) {
+        const isValid = Date.now() - timestamp < TWENTY_FOUR_HOURS;
+        
+        if (isValid) {
           return suggestions;
         } else {
           localStorage.removeItem(key);
@@ -440,19 +447,21 @@ export function Chat({
         status?: string;
       };
     };
-    return (
+    
+    const hasEnterprise = (
       userWithSubscription?.subscription?.planType === "ENTERPRISE" &&
       userWithSubscription?.subscription?.status === "ACTIVE"
     );
+    return hasEnterprise;
   };
 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { onNewMessage, markAsRead, onConnect, getUnreadCount } = useChat();
+  const { onNewMessage, markAsRead, onConnect, getUnreadCount, onSuggestions } = useChat();
   
   // Usar ref para evitar dependências infinitas
-  const chatFunctionsRef = useRef({ onNewMessage, markAsRead, onConnect });
-  chatFunctionsRef.current = { onNewMessage, markAsRead, onConnect };
+  const chatFunctionsRef = useRef({ onNewMessage, markAsRead, onConnect, onSuggestions });
+  chatFunctionsRef.current = { onNewMessage, markAsRead, onConnect, onSuggestions };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -470,6 +479,7 @@ export function Chat({
     const latestDate = new Date(latest.ticketMessages?.at(-1)?.createdAt || latest.createdAt);
     return tDate > latestDate ? t : latest;
   }, ticketGroup.tickets[0]) : null);
+
 
   // Criar uma string estável dos IDs dos tickets para usar como dependência
   const ticketIds = useMemo(() => {
@@ -547,12 +557,6 @@ export function Chat({
         : currentTicket && message.ticketId === currentTicket.id;
         
       if (belongsToTickets) {
-        // Verificar se existem sugestões de IA e armazená-las no estado (apenas para usuários ENTERPRISE ACTIVE)
-        const messageWithSuggestions = message as TicketMessage & { suggestions?: string[] };
-        if (messageWithSuggestions.suggestions && Array.isArray(messageWithSuggestions.suggestions) && hasEnterpriseSuggestions()) {
-          console.log("🤖 Sugestões de IA recebidas:", messageWithSuggestions.suggestions);
-          setAiSuggestions(messageWithSuggestions.suggestions);
-        }
         const key = getMessageKey(message);
         if (!messageKeysRef.current.has(key)) {
           messageKeysRef.current.add(key);
@@ -585,9 +589,45 @@ export function Chat({
       loadMessages();
     });
 
+    // 🤖 Escutar sugestões de IA
+    const unsubscribeSuggestions = chatFunctionsRef.current.onSuggestions((data) => {
+      console.log("🤖 Chat: Sugestões de IA recebidas:", data);
+      
+      // Verificar se a sugestão pertence ao ticket atual ou qualquer ticket do grupo
+      const belongsToTickets = ticketGroup 
+        ? ticketGroup.tickets.some(t => Number(t.id) === Number(data.ticketId))
+        : currentTicket && Number(data.ticketId) === Number(currentTicket.id);
+      
+      
+      if (belongsToTickets) {
+        // Se user ainda não carregou, armazenar sugestões como pendentes
+        if (!user) {
+          console.log("⏳ User ainda não carregou, salvando sugestões como pendentes");
+          setPendingSuggestions({
+            ticketId: data.ticketId,
+            suggestions: data.suggestions
+          });
+          return;
+        }
+        
+        // User carregado, verificar subscription
+        const hasEnterprise = hasEnterpriseSuggestions();
+        
+        if (hasEnterprise) {
+          console.log("🤖 Aplicando sugestões:", data.suggestions);
+          setAiSuggestions(data.suggestions);
+        } else {
+          console.log("❌ Sugestões rejeitadas: Não tem subscription ENTERPRISE");
+        }
+      } else {
+        console.log("❌ Sugestões rejeitadas: Não pertence ao ticket atual");
+      }
+    });
+
     return () => {
       unsubscribe();
       unsubscribeConnect();
+      unsubscribeSuggestions();
     };
   }, [loadMessages]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -647,14 +687,37 @@ export function Chat({
   // Carregar sugestões quando o ticket mudar (apenas para usuários ENTERPRISE ACTIVE)
   useEffect(() => {
     if (currentTicket && hasEnterpriseSuggestions()) {
-      console.log("🔍 Carregando sugestões para ticket:", currentTicket.id);
       const storedSuggestions = loadSuggestionsFromStorage(currentTicket.id);
-      console.log("📝 Sugestões encontradas no storage:", storedSuggestions);
       setAiSuggestions(storedSuggestions);
     } else {
       setAiSuggestions([]);
     }
   }, [currentTicket?.id, user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Processar sugestões pendentes quando user carregar
+  useEffect(() => {
+    if (user && pendingSuggestions) {
+      console.log("👤 User carregou! Processando sugestões pendentes:", pendingSuggestions);
+      
+      // Verificar se as sugestões pendentes são para o ticket atual
+      const belongsToCurrentTicket = ticketGroup 
+        ? ticketGroup.tickets.some(t => Number(t.id) === Number(pendingSuggestions.ticketId))
+        : currentTicket && Number(pendingSuggestions.ticketId) === Number(currentTicket.id);
+      
+      if (belongsToCurrentTicket && hasEnterpriseSuggestions()) {
+        console.log("🤖 Aplicando sugestões pendentes:", pendingSuggestions.suggestions);
+        setAiSuggestions(pendingSuggestions.suggestions);
+      } else {
+        console.log("❌ Sugestões pendentes rejeitadas:", {
+          belongsToCurrentTicket,
+          hasEnterprise: hasEnterpriseSuggestions()
+        });
+      }
+      
+      // Limpar sugestões pendentes
+      setPendingSuggestions(null);
+    }
+  }, [user, pendingSuggestions, currentTicket?.id, ticketGroup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Salvar sugestões no localStorage sempre que mudarem (apenas para usuários ENTERPRISE ACTIVE)
   useEffect(() => {
@@ -1474,6 +1537,7 @@ export function Chat({
           </div>
         </div>
       )}
+
 
       {/* Nível 1: Footer */}
       <div className="min-h-[73px] border-t border-white-warm bg-white-pure shadow-white-soft flex items-center justify-center">
