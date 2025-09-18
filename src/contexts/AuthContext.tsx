@@ -77,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         const userData = await response.json();
+        console.log("AuthContext: Dados do usuário carregados:", userData);
         setUser(userData);
         setMixpanelUser(userData);
       } catch (err) {

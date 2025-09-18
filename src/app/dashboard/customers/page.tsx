@@ -22,16 +22,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
+import { DataPagination } from "@/components/ui/data-pagination";
 import { fetchApi } from "@/lib/fetchApi";
-import { Plus, Mail, Phone, Pencil, Trash, Eye, MapPin, Calendar, Search, ChevronUp, ChevronDown, MoreHorizontal } from "lucide-react";
+import { Plus, Mail, Phone, Pencil, Trash, Eye, MapPin, Calendar, Search, ChevronUp, ChevronDown, MoreHorizontal, User } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
@@ -216,52 +209,46 @@ export default function CustomersPage() {
     });
   };
 
-  // Generate page numbers to display
-  const getPageNumbers = () => {
-    const pages = [];
-    const maxDisplayed = 5; // Maximum number of page links to display
-
-    if (totalPages <= maxDisplayed) {
-      // If total pages are less than max displayed, show all pages
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      // Always include first page
-      pages.push(1);
-
-      // Calculate start and end of the middle section
-      let start = Math.max(2, page - 1);
-      let end = Math.min(totalPages - 1, page + 1);
-
-      // Adjust if we're at the beginning or end
-      if (page <= 2) {
-        end = Math.min(4, totalPages - 1);
-      } else if (page >= totalPages - 1) {
-        start = Math.max(2, totalPages - 3);
-      }
-
-      // Add ellipsis after first page if needed
-      if (start > 2) {
-        pages.push(-1); // -1 represents ellipsis
-      }
-
-      // Add middle pages
-      for (let i = start; i <= end; i++) {
-        pages.push(i);
-      }
-
-      // Add ellipsis before last page if needed
-      if (end < totalPages - 1) {
-        pages.push(-2); // -2 represents ellipsis (using different value to have unique keys)
-      }
-
-      // Always include last page
-      pages.push(totalPages);
+  // Função para renderizar nome do contato com fallback visual
+  const renderContactName = (customerName?: string, email?: string, phone?: string) => {
+    if (!customerName || customerName.trim() === "") {
+      const contactInfo = email || (phone ? formatPhoneNumber(phone) : "Sem informações");
+      
+      return (
+        <div className="flex items-center gap-1.5">
+          <User className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className="text-muted-foreground italic text-sm">
+            Nome não informado <br /> {contactInfo}
+          </span>
+        </div>
+      );
     }
-
-    return pages;
+    
+    const displayName = customerName.length > 15 
+      ? customerName.substring(0, 15) + "..." 
+      : customerName;
+      
+    return (
+      <span className="font-medium text-sm truncate">
+        {displayName}
+      </span>
+    );
   };
+
+  // Função para obter avatar do contato com fallback visual
+  const getContactAvatar = (customerName?: string, profilePicture?: string) => {
+    if (profilePicture) {
+      return profilePicture;
+    }
+    
+    if (!customerName || customerName.trim() === "") {
+      // Avatar padrão para contatos sem nome
+      return `https://avatar.vercel.sh/contato-anonimo.png?text=?`;
+    }
+    
+    return `https://avatar.vercel.sh/${customerName}.png`;
+  };
+
 
   return (
     <div className="flex flex-col gap-8 p-8 ml-16">
@@ -484,8 +471,8 @@ export default function CustomersPage() {
                     <div className="col-span-3 flex items-center gap-3">
                       <Avatar className="h-8 w-8 flex-shrink-0">
                         <AvatarImage
-                          src={customer.profilePicture || `https://avatar.vercel.sh/${customer.name || 'User'}.png`}
-                          alt={customer.name || 'Usuário'}
+                          src={getContactAvatar(customer.name, customer.profilePicture)}
+                          alt={customer.name || 'Contato'}
                         />
                         <AvatarFallback className="text-xs">
                           {customer.name
@@ -493,14 +480,18 @@ export default function CustomersPage() {
                                 .split(" ")
                                 .map((n) => n[0])
                                 .join("")
-                            : 'N/A'}
+                            : <User className="h-4 w-4" />}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <p className="font-medium text-sm truncate">{customer.name || 'Nome não informado'}</p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          ID: {customer.id}
-                        </p>
+                        <div>
+                          {renderContactName(customer.name, customer.email, customer.phone)}
+                        </div>
+                        {customer.name && customer.name.trim() !== "" && (
+                          <p className="text-xs text-muted-foreground truncate">
+                            ID: {customer.id}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -586,75 +577,17 @@ export default function CustomersPage() {
               </div>
             </div>
           )}
-          <div className="mt-6 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">
-                Mostrando {customers.length} de {totalItems} contatos
-              </span>
-              <span className="text-sm text-muted-foreground">•</span>
-              <span className="text-sm text-muted-foreground">
-                Itens por página:
-              </span>
-              <Select
-                value={limit.toString()}
-                onValueChange={(value) => handleLimitChange(Number(value))}
-              >
-                <SelectTrigger className="w-[80px] h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="5">5</SelectItem>
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="20">20</SelectItem>
-                  <SelectItem value="50">50</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {totalPages > 1 && (
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      onClick={() => page > 1 && handlePageChange(page - 1)}
-                      className={
-                        page <= 1
-                          ? "pointer-events-none opacity-50"
-                          : "cursor-pointer"
-                      }
-                    />
-                  </PaginationItem>
-
-                  {getPageNumbers().map((pageNum, i) => (
-                    <PaginationItem key={`page-${pageNum}-${i}`}>
-                      {pageNum === -1 || pageNum === -2 ? (
-                        <PaginationEllipsis />
-                      ) : (
-                        <PaginationLink
-                          isActive={page === pageNum}
-                          onClick={() => handlePageChange(pageNum)}
-                          className="cursor-pointer"
-                        >
-                          {pageNum}
-                        </PaginationLink>
-                      )}
-                    </PaginationItem>
-                  ))}
-
-                  <PaginationItem>
-                    <PaginationNext
-                      onClick={() =>
-                        page < totalPages && handlePageChange(page + 1)
-                      }
-                      className={
-                        page >= totalPages
-                          ? "pointer-events-none opacity-50"
-                          : "cursor-pointer"
-                      }
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            )}
+          <div className="mt-6">
+            <DataPagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              itemsPerPage={limit}
+              onPageChange={handlePageChange}
+              onItemsPerPageChange={handleLimitChange}
+              showItemsPerPage={true}
+              showingText="contatos"
+            />
           </div>
         </CardContent>
       </Card>
@@ -677,12 +610,3 @@ export default function CustomersPage() {
   );
 }
 
-// Custom Ellipsis component
-function PaginationEllipsis() {
-  return (
-    <span className="flex h-9 w-9 items-center justify-center">
-      <span className="h-4 w-4">...</span>
-      <span className="sr-only">More pages</span>
-    </span>
-  );
-}

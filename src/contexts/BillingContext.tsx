@@ -107,6 +107,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
         window.location.href = "/pricing";
       }
 
+      console.log("data", data);
       setSubscription(data);
       setError(null);
     } catch (err) {
