@@ -138,6 +138,12 @@ export default function DashboardPage() {
   const [ticketStatusFilter, setTicketStatusFilter] = useState<string>("all");
 
   const fetchData = async (dateFilter?: DateRange, teamId?: string) => {
+    // Usuários com role USER não devem fazer requisições de analytics
+    if (user?.role === "USER") {
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const params = new URLSearchParams();
@@ -177,6 +183,12 @@ export default function DashboardPage() {
   };
 
   const fetchTeams = async () => {
+    // Usuários com role USER não devem fazer requisições de teams
+    if (user?.role === "USER") {
+      setLoading(false);
+      return;
+    }
+
     try {
       const response = await fetchApi("/api/teams?limit=20&page=1");
       const teamsData = await response.json();
@@ -198,7 +210,7 @@ export default function DashboardPage() {
           setLoading(false);
         }
       } else {
-        // Para outros usuários (ADMIN, USER), carregar dados normalmente
+        // Para outros usuários (ADMIN), carregar dados normalmente
         fetchData();
       }
 
@@ -572,6 +584,27 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Mensagem para usuários USER sem acesso */}
+      {user?.role === "USER" && (
+        <div className="mb-8 p-6 bg-blue-50 border border-blue-200 rounded-lg">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+              <span className="text-blue-600 text-lg">ℹ️</span>
+            </div>
+            <div>
+              <h3 className="font-semibold text-blue-800">
+                Acesso Restrito ao Dashboard
+              </h3>
+              <p className="text-blue-700 mt-1">
+                O dashboard de análises e métricas está disponível apenas para usuários com perfil de
+                Administrador ou Gerente. Como usuário padrão, você tem acesso aos módulos de atendimento
+                e contatos através do menu lateral.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mensagem para usuários MANAGER sem equipes */}
       {user?.role === "MANAGER" && teams.length === 0 && !loading && (
         <div className="mb-8 p-6 bg-yellow-50 border border-yellow-200 rounded-lg">
@@ -596,15 +629,15 @@ export default function DashboardPage() {
 
       {/* KPIs Principais */}
       <div className="flex gap-4 mb-8">
-        {loading && !(user?.role === "MANAGER" && teams.length === 0) ? (
+        {loading && !(user?.role === "MANAGER" && teams.length === 0) && user?.role !== "USER" ? (
           <>
             <KPISkeleton />
             <KPISkeleton />
             <KPISkeleton />
             <KPISkeleton />
           </>
-        ) : user?.role === "MANAGER" && teams.length === 0 ? (
-          // Não mostrar nada para usuários MANAGER sem equipes
+        ) : user?.role === "USER" || (user?.role === "MANAGER" && teams.length === 0) ? (
+          // Não mostrar nada para usuários USER ou MANAGER sem equipes
           <></>
         ) : (
           <>
@@ -825,12 +858,12 @@ export default function DashboardPage() {
 
       {/* Gráficos Principais */}
       <div className="grid gap-6 lg:grid-cols-3 mb-8">
-        {loading && !(user?.role === "MANAGER" && teams.length === 0) ? (
+        {loading && !(user?.role === "MANAGER" && teams.length === 0) && user?.role !== "USER" ? (
           <>
             <ChartSkeleton className="lg:col-span-2" />
             <ChartSkeleton />
           </>
-        ) : user?.role === "MANAGER" && teams.length === 0 ? (
+        ) : user?.role === "USER" || (user?.role === "MANAGER" && teams.length === 0) ? (
           <></>
         ) : (
           <>
@@ -1090,9 +1123,9 @@ export default function DashboardPage() {
 
       {/* Performance e Tendências */}
       <div className="mb-8">
-        {loading && !(user?.role === "MANAGER" && teams.length === 0) ? (
+        {loading && !(user?.role === "MANAGER" && teams.length === 0) && user?.role !== "USER" ? (
           <ChartSkeleton />
-        ) : user?.role === "MANAGER" && teams.length === 0 ? (
+        ) : user?.role === "USER" || (user?.role === "MANAGER" && teams.length === 0) ? (
           <></>
         ) : (
           /* Tendência de Satisfação */
@@ -1193,12 +1226,12 @@ export default function DashboardPage() {
 
       {/* Tabelas e Listas */}
       <div className="grid gap-6 lg:grid-cols-2 mb-8">
-        {loading && !(user?.role === "MANAGER" && teams.length === 0) ? (
+        {loading && !(user?.role === "MANAGER" && teams.length === 0) && user?.role !== "USER" ? (
           <>
             <RankingSkeleton />
             <TicketsSkeleton />
           </>
-        ) : user?.role === "MANAGER" && teams.length === 0 ? (
+        ) : user?.role === "USER" || (user?.role === "MANAGER" && teams.length === 0) ? (
           <></>
         ) : (
           <>

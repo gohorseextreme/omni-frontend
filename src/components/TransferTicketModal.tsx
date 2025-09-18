@@ -28,6 +28,7 @@ import { Team } from "@/types/team";
 import { User as UserType } from "@/types/users";
 import { Agent } from "@/types/agent";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/hooks/useAuth";
 
 interface TransferTicketModalProps {
   isOpen: boolean;
@@ -58,6 +59,7 @@ export function TransferTicketModal({
   ticketId,
   onTransferSuccess
 }: TransferTicketModalProps) {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'teams' | 'users' | 'agents'>('teams');
   const [teams, setTeams] = useState<Team[]>([]);
   const [users, setUsers] = useState<UserType[]>([]);
@@ -70,9 +72,13 @@ export function TransferTicketModal({
 
   useEffect(() => {
     if (isOpen) {
+      // Usuários com role USER só podem acessar agentes IA
+      if (user?.role === "USER") {
+        setActiveTab('agents');
+      }
       loadData();
     }
-  }, [isOpen]);
+  }, [isOpen, user?.role]);
 
   // Reset priority when switching to agents tab
   useEffect(() => {
@@ -86,26 +92,41 @@ export function TransferTicketModal({
     setError(null);
     
     try {
-      const [teamsRes, usersRes, agentsRes] = await Promise.all([
-        fetchApi('/api/teams'),
-        fetchApi('/api/users'),
-        fetchApi('/api/agents')
-      ]);
+      // Usuários com role USER só podem transferir para agentes IA
+      if (user?.role === "USER") {
+        const agentsRes = await fetchApi('/api/agents');
+        
+        if (!agentsRes.ok) {
+          throw new Error('Erro ao carregar agentes para transferência');
+        }
 
-      if (!teamsRes.ok || !usersRes.ok || !agentsRes.ok) {
-        throw new Error('Erro ao carregar dados para transferência');
+        const agentsData = await agentsRes.json();
+        setAgents(Array.isArray(agentsData?.agents) ? agentsData.agents : []);
+        setTeams([]);
+        setUsers([]);
+      } else {
+        // Usuários com roles superiores têm acesso completo
+        const [teamsRes, usersRes, agentsRes] = await Promise.all([
+          fetchApi('/api/teams'),
+          fetchApi('/api/users'),
+          fetchApi('/api/agents')
+        ]);
+
+        if (!teamsRes.ok || !usersRes.ok || !agentsRes.ok) {
+          throw new Error('Erro ao carregar dados para transferência');
+        }
+
+        const [teamsData, usersData, agentsData] = await Promise.all([
+          teamsRes.json(),
+          usersRes.json(),
+          agentsRes.json()
+        ]);
+
+        // Validar e extrair arrays dos dados recebidos
+        setTeams(Array.isArray(teamsData?.teams) ? teamsData.teams : []);
+        setUsers(Array.isArray(usersData?.users) ? usersData.users : []);
+        setAgents(Array.isArray(agentsData?.agents) ? agentsData.agents : []);
       }
-
-      const [teamsData, usersData, agentsData] = await Promise.all([
-        teamsRes.json(),
-        usersRes.json(),
-        agentsRes.json()
-      ]);
-
-      // Validar e extrair arrays dos dados recebidos
-      setTeams(Array.isArray(teamsData?.teams) ? teamsData.teams : []);
-      setUsers(Array.isArray(usersData?.users) ? usersData.users : []);
-      setAgents(Array.isArray(agentsData?.agents) ? agentsData.agents : []);
     } catch (error) {
       console.error('Erro ao carregar dados:', error);
       setError('Não foi possível carregar os dados. Tente novamente.');
@@ -271,15 +292,19 @@ export function TransferTicketModal({
             <h4 className="font-medium text-foreground">Transferir Para</h4>
             
             <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'teams' | 'users' | 'agents')}>
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="teams" className="flex items-center gap-2">
-                  <Users className="h-4 w-4" />
-                  Equipes
-                </TabsTrigger>
-                <TabsTrigger value="users" className="flex items-center gap-2">
-                  <User className="h-4 w-4" />
-                  Usuários
-                </TabsTrigger>
+              <TabsList className={`grid w-full ${user?.role === "USER" ? "grid-cols-1" : "grid-cols-3"}`}>
+                {user?.role !== "USER" && (
+                  <TabsTrigger value="teams" className="flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Equipes
+                  </TabsTrigger>
+                )}
+                {user?.role !== "USER" && (
+                  <TabsTrigger value="users" className="flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Usuários
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="agents" className="flex items-center gap-2">
                   <Bot className="h-4 w-4" />
                   Agentes IA
