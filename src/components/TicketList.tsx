@@ -36,12 +36,18 @@ const groupTicketsByCustomer = (tickets: Ticket[]): TicketGroup[] => {
   const groups = new Map<number, TicketGroup>();
 
   tickets.forEach(ticket => {
+    // Verificar se customer existe antes de acessar suas propriedades
+    if (!ticket.customer || !ticket.customer.id) {
+      console.warn('Ticket sem customer válido encontrado:', ticket.id);
+      return; // Pular este ticket
+    }
+    
     const customerId = ticket.customer.id;
     
     if (!groups.has(customerId)) {
       groups.set(customerId, {
         customerId,
-        customer: ticket.customer,
+        customer: ticket.customer!,
         tickets: [],
         lastActivity: new Date(ticket.createdAt),
         unreadCount: 0,
@@ -156,7 +162,7 @@ export function TicketList({
     ).values()
   ).map((t) => ({
     id: t.areaId,
-    name: t.areaId ? `${t.area.name}` : `Equipe desconhecida`,
+    name: t.areaId ? `${t.area?.name || 'Equipe'}` : `Equipe desconhecida`,
   }));
   const users = Array.from(
     new Map(
@@ -166,7 +172,7 @@ export function TicketList({
     ).values()
   ).map((t) => ({
     id: t.userId,
-    name: t.userId ? `${t.user.name}` : `Usuário desconhecido`,
+    name: t.userId ? `${t.user?.name || 'Usuário'}` : `Usuário desconhecido`,
   }));
 
   const clearFilters = () => {
@@ -642,7 +648,7 @@ export function TicketList({
                                 <TicketGroupCard
                                   key={group.customerId}
                                   group={group}
-                                  selected={selectedTicket?.customer.id === group.customerId}
+                                  selected={selectedTicket?.customer?.id === group.customerId}
                                   highlighted={
                                     group.tickets.some(ticket => highlightedTicketId === ticket.id)
                                   }
@@ -744,7 +750,7 @@ export function TicketList({
                                 <TicketGroupCard
                                   key={group.customerId}
                                   group={group}
-                                  selected={selectedTicket?.customer.id === group.customerId}
+                                  selected={selectedTicket?.customer?.id === group.customerId}
                                   highlighted={
                                     group.tickets.some(ticket => highlightedTicketId === ticket.id)
                                   }

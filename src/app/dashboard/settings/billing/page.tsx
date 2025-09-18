@@ -40,8 +40,11 @@ export default function SettingsBillingPage() {
   // const [isSubmitting, setIsSubmitting] = useState(false);
   const { user, isLoading } = useAuth();
   const { subscription } = useBilling();
-  const trialStartDate = new Date(subscription?.trialStart || "");
-  const trialEndDate = new Date(subscription?.trialEnd || "");
+  const currentPeriodStartDate = new Date(
+    subscription?.currentPeriodStart || ""
+  );
+  const createdAt = new Date(subscription?.createdAt || "");
+  const currentPeriodEndDate = new Date(subscription?.currentPeriodEnd || "");
 
   const form = useForm<EditProfileFormData>({
     resolver: zodResolver(EditProfileSchema),
@@ -129,7 +132,10 @@ export default function SettingsBillingPage() {
                       return aOrder - bOrder;
                     })
                     .map((usageTracking, index) => (
-                      <div key={`${usageTracking.feature}-${index}`} className="flex flex-col gap-2">
+                      <div
+                        key={`${usageTracking.feature}-${index}`}
+                        className="flex flex-col gap-2"
+                      >
                         <Label htmlFor="name">
                           <div className="flex justify-between">
                             {usageTracking.feature === "TICKETS"
@@ -141,7 +147,9 @@ export default function SettingsBillingPage() {
                               : "Usuários"}{" "}
                             <span>
                               {usageTracking.currentUsage}/
-                              {usageTracking.isUnlimited ? "∞" : usageTracking.usageLimit}
+                              {usageTracking.isUnlimited
+                                ? "∞"
+                                : usageTracking.usageLimit}
                             </span>
                           </div>
                         </Label>
@@ -149,7 +157,9 @@ export default function SettingsBillingPage() {
                           value={
                             usageTracking.isUnlimited
                               ? 100
-                              : (usageTracking.currentUsage / usageTracking.usageLimit) * 100
+                              : (usageTracking.currentUsage /
+                                  usageTracking.usageLimit) *
+                                100
                           }
                           className=""
                         />
@@ -179,15 +189,31 @@ export default function SettingsBillingPage() {
                     {/* Bloco de Datas */}
                     <div>
                       <p className="text-sm text-white/80">
-                        Contratado em{" "}
-                        {formatDayOrMonth(trialStartDate.getDate())}/
-                        {formatDayOrMonth(trialStartDate.getMonth() + 1)}/
-                        {trialStartDate.getFullYear()}
+                        {subscription?.planType === "FREE"
+                          ? `Contratado em${" "}
+                        ${formatDayOrMonth(
+                          createdAt.getDate()
+                        )}/${formatDayOrMonth(
+                              createdAt.getMonth() + 1
+                            )}/${createdAt.getFullYear()}
+                        `
+                          : `Contratado em${" "}${formatDayOrMonth(
+                              currentPeriodStartDate.getDate()
+                            )}/${formatDayOrMonth(
+                              currentPeriodStartDate.getMonth() + 1
+                            )}/${currentPeriodStartDate.getFullYear()}
+                        `}
                       </p>
                       <p className="text-sm text-white/80">
-                        Vence em {formatDayOrMonth(trialEndDate.getDate())}/
-                        {formatDayOrMonth(trialEndDate.getMonth() + 1)}/
-                        {trialEndDate.getFullYear()}
+                        {subscription?.planType === "FREE"
+                          ? ""
+                          : `Vence em ${formatDayOrMonth(
+                              currentPeriodEndDate.getDate()
+                            )}/
+                        ${formatDayOrMonth(
+                          currentPeriodEndDate.getMonth() + 1
+                        )}/
+                        ${currentPeriodEndDate.getFullYear()}`}
                       </p>
                     </div>
 

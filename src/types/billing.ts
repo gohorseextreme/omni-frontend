@@ -18,8 +18,8 @@ export interface BillingContextType {
   fetchUsageStats: () => Promise<void>;
   fetchSubscription: () => Promise<void>;
   createCheckoutSession: (
-    priceId: string,
-    companyId: number,
+    planType: string,
+    quantity: number,
     monthlyAttendanceLimit?: number
   ) => Promise<string>;
   createPortalSession: () => Promise<string>;
@@ -48,22 +48,35 @@ export interface UsageStats {
 }
 
 export interface Subscription {
-  id: string;
+  id: number;
   planType: SubscriptionPlanType;
-  trialEnd: string;
-  trialStart: string;
+  status: string;
+  stripeSubscriptionId: string | null;
+  stripeCustomerId: string | null;
+  stripePriceId: string | null;
+  stripeProductId: string | null;
+  companyId: number;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  trialStart: string | null;
+  trialEnd: string | null;
+  canceledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
   usageTrackings: UsageTracking[];
 }
 
 export interface UsageTracking {
-  companyId: number;
-  createdAt: string;
-  currentUsage: number;
-  feature: UsageTrackingFeatures;
   id: number;
-  isUnlimited: boolean | null;
-  subscriptionId: number;
+  feature: UsageTrackingFeatures;
+  currentUsage: number;
   usageLimit: number;
+  isUnlimited: boolean | null;
+  companyId: number;
+  subscriptionId: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type UsageTrackingFeatures = "TICKETS" | "AGENTS" | "INTEGRATIONS" | "USERS";
