@@ -124,11 +124,13 @@ export default function SettingsBillingPage() {
                     .slice() // Create a shallow copy to avoid modifying the original array
                     .sort((a, b) => {
                       const order: { [key: string]: number } = {
-                        TICKETS: 1,
-                        AGENTS: 2,
+                        USERS: 1,
+                        TICKETS: 2,
+                        INTEGRATIONS: 3,
+                        AGENTS: 4,
                       };
-                      const aOrder = order[a.feature] || 3;
-                      const bOrder = order[b.feature] || 3;
+                      const aOrder = order[a.feature] || 1;
+                      const bOrder = order[b.feature] || 1;
                       return aOrder - bOrder;
                     })
                     .map((usageTracking, index) => (

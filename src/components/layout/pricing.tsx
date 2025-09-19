@@ -87,18 +87,18 @@ interface PricingSectionProps {
 
 export const PricingSection = ({ userCount = 1, selectedPlan, hideHeader = false, isCheckoutMode = false, showOnlySelectedPlan = false, onPlanSelect }: PricingSectionProps) => {
   return (
-    <section id="pricing" className={hideHeader ? "p-0" : "p-24 sm:p-32"}>
+    <section id="pricing" className={hideHeader ? "p-0" : "px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32"}>
       {!hideHeader && (
         <>
           <h2 className="text-lg text-primary text-center mb-2 tracking-wider">
             Preços
           </h2>
 
-          <h2 className="text-3xl md:text-4xl text-center font-bold mb-4">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl text-center font-bold mb-4">
             Escolha seu plano ideal
           </h2>
 
-          <h3 className="md:w-1/2 mx-auto text-xl text-center text-muted-foreground pb-14">
+          <h3 className="md:w-1/2 mx-auto text-base sm:text-lg md:text-xl text-center text-muted-foreground pb-8 sm:pb-14 px-4">
             Escolha o plano que melhor atende às suas necessidades e comece a transformar seu atendimento com IA.
           </h3>
         </>

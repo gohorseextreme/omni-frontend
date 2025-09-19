@@ -90,17 +90,18 @@ export const ContactSection = () => {
   }
 
   return (
-    <section id="contact" className="p-24 sm:p-32">
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div>
-          <div className="mb-4">
-            <h2 className="text-lg text-primary mb-2 tracking-wider">
-              Contato
-            </h2>
+    <section id="contact" className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32">
+      <div className="max-w-7xl mx-auto">
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
+          <div>
+            <div className="mb-4">
+              <h2 className="text-lg text-primary mb-2 tracking-wider">
+                Contato
+              </h2>
 
-            <h2 className="text-3xl md:text-4xl font-bold">Conecte-se conosco</h2>
-          </div>
-          <p className="mb-8 text-muted-foreground lg:w-5/6">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold">Conecte-se conosco</h2>
+            </div>
+            <p className="mb-8 text-muted-foreground lg:w-5/6 text-base sm:text-lg">
             Entre em contato conosco para tirar suas dúvidas e saber mais sobre nossa plataforma.
           </p>
 
@@ -269,7 +270,8 @@ export const ContactSection = () => {
 
           <CardFooter></CardFooter>
         </Card>
-      </section>
+        </section>
+      </div>
     </section>
   );
 };

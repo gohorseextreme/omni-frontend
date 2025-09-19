@@ -9,13 +9,13 @@ import {
 
 export const CommunitySection = () => {
   return (
-    <section id="community" className="p-12">
+    <section id="community" className="px-4 sm:px-6 lg:px-8 py-12">
       <hr className="border-primary" />
-      <div className="p-20 sm:p-20">
-        <div className="mx-auto">
+      <div className="py-12 sm:py-16 md:py-20">
+        <div className="max-w-4xl mx-auto">
           <Card className="bg-background border-none shadow-none text-center flex flex-col items-center justify-center">
             <CardHeader>
-              <CardTitle className="text-4xl md:text-5xl font-bold flex flex-col items-center">
+              <CardTitle className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold flex flex-col items-center">
                 <div>
                   Junte-se a Nossa
                   <span className="text-transparent pl-2 bg-gradient-to-r from-[#D247BF] to-primary bg-clip-text">
@@ -24,7 +24,7 @@ export const CommunitySection = () => {
                 </div>
               </CardTitle>
             </CardHeader>
-            <CardContent className="lg:w-[80%] text-xl text-muted-foreground">
+            <CardContent className="lg:w-[80%] text-base sm:text-lg md:text-xl text-muted-foreground px-4">
               Junte-se à nossa comunidade vibrante no WhatsApp! Conecte-se,
               compartilhe e cresça com outros empresários. Clique para
               mergulhar! 🚀
