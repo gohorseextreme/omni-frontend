@@ -389,13 +389,13 @@ export function TicketList({
         // Atualizar prioridade se veio na mensagem
         if (messageWithUpdate.ticketPriority && messageWithUpdate.ticketPriority !== ticketToUpdate.priorityLevel) {
           console.log(`Nova mensagem atualizou prioridade do ticket ${message.ticketId} de ${originalPriority} para ${messageWithUpdate.ticketPriority}`);
-          ticketToUpdate.priorityLevel = messageWithUpdate.ticketPriority as any;
+          ticketToUpdate.priorityLevel = messageWithUpdate.ticketPriority as TicketPriorityLevel;
         }
 
         // Atualizar status se veio na mensagem  
         if (messageWithUpdate.ticketStatus && messageWithUpdate.ticketStatus !== ticketToUpdate.status) {
           console.log(`Nova mensagem atualizou status do ticket ${message.ticketId} para ${messageWithUpdate.ticketStatus}`);
-          ticketToUpdate.status = messageWithUpdate.ticketStatus as any;
+          ticketToUpdate.status = messageWithUpdate.ticketStatus as TicketStatus;
         }
 
         updatedTickets.splice(index, 1);
@@ -463,16 +463,16 @@ export function TicketList({
 
         // Atualizar propriedades do ticket com base no update
         if (update.priority !== undefined) {
-          ticketToUpdate.priorityLevel = update.priority as any;
+          ticketToUpdate.priorityLevel = update.priority as TicketPriorityLevel;
         }
         if (update.status !== undefined) {
-          ticketToUpdate.status = update.status as any;
+          ticketToUpdate.status = update.status as TicketStatus;
         }
         if (update.areaId !== undefined) {
-          ticketToUpdate.areaId = update.areaId;
+          ticketToUpdate.areaId = typeof update.areaId === 'number' ? update.areaId : Number(update.areaId);
         }
         if (update.score !== undefined) {
-          ticketToUpdate.score = update.score;
+          ticketToUpdate.score = typeof update.score === 'number' ? update.score : Number(update.score);
         }
 
         // Se a prioridade mudou, destacar o ticket por alguns segundos
