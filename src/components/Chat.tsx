@@ -1225,7 +1225,7 @@ export function Chat({
       }}>
         {/* Sugestões de IA flutuando (apenas para usuários ENTERPRISE ACTIVE) */}
         {aiSuggestions.length > 0 && hasEnterpriseSuggestions() && (
-          <div className="absolute top-4 left-4 right-4 z-10">
+          <div className="absolute top-4 left-4 right-4 z-50">
             <div className="px-3 py-2">
               <div className="flex items-center gap-1 mb-1.5">
                 <Bot className="h-3 w-3 text-gray-400" />
@@ -1262,7 +1262,7 @@ export function Chat({
                     <button
                       key={index}
                       onClick={() => handleSuggestionClick(suggestion)}
-                      className="w-full bg-white-pure text-left px-2 py-1.5 rounded text-xs text-gray-600 border-2 border-transparent hover:bg-gray-50 hover:text-gray-800 transition-colors leading-relaxed flex items-start gap-1.5 bg-clip-padding"
+                      className="w-full bg-white-pure text-left px-2 py-1.5 rounded-lg text-xs text-gray-600 border-2 border-transparent hover:bg-gray-50 hover:text-gray-800 transition-colors leading-relaxed flex items-start gap-1.5 bg-clip-padding"
                       style={{
                         background: 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box'
                       }}
@@ -1287,7 +1287,7 @@ export function Chat({
                     <button
                       key={index}
                       onClick={() => handleSuggestionClick(suggestion)}
-                      className="inline-flex bg-white-pure items-center px-2 py-0.5 rounded text-xs text-gray-500 border-2 border-transparent hover:bg-gray-50 hover:text-gray-700 transition-colors max-w-[240px] gap-1 bg-clip-padding"
+                      className="inline-flex bg-white-pure items-center px-2 py-0.5 rounded-lg text-xs text-gray-500 border-2 border-transparent hover:bg-gray-50 hover:text-gray-700 transition-colors max-w-[240px] gap-1 bg-clip-padding"
                       title={suggestion}
                       style={{
                         background: 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box'
@@ -1302,7 +1302,7 @@ export function Chat({
                           backgroundClip: 'text'
                         }}
                       />
-                      <span className="truncate">{suggestion.length > 50 ? suggestion.substring(0, 50) + '...' : suggestion}</span>
+                      <span className="truncate">{suggestion.length > 75 ? suggestion.substring(0, 75) + '...' : suggestion}</span>
                     </button>
                   ))}
                 </div>

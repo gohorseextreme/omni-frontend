@@ -216,7 +216,7 @@ export default function IntegrationsPage() {
 
   if (showWhatsAppTutorial) {
     return (
-      <div className="container p-8">
+      <div className="p-8">
         <WhatsAppTutorial onBack={() => setshowWhatsAppTutorial(false)} />
       </div>
     );
@@ -232,7 +232,7 @@ export default function IntegrationsPage() {
 
   if (isLoading) {
     return (
-      <div className="container p-8">
+      <div className="p-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold">Integrações</h1>
           <p className="text-muted-foreground mt-2">
@@ -251,7 +251,7 @@ export default function IntegrationsPage() {
   }
 
   return (
-    <div className="container p-8">
+    <div className="p-8">
       <div className="mb-8">
         <h1 className="text-3xl font-bold">Integrações</h1>
         <p className="text-muted-foreground mt-2">

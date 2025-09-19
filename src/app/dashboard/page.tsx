@@ -19,7 +19,6 @@ import {
   MessageSquare,
   Clock,
   TrendingUp,
-  Bot,
   Star,
   Calendar,
   Download,
@@ -641,67 +640,6 @@ export default function DashboardPage() {
           <></>
         ) : (
           <>
-            <Card className="elevated-2 hover:elevated-3 transition-all duration-300 w-1/4">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-lg bg-yellow-100 flex items-center justify-center">
-                    <Star className="h-4 w-4 text-yellow-600" />
-                  </div>
-                  <CardTitle className="text-sm font-medium text-gray-900">
-                    Satisfação Geral
-                  </CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="flex flex-col h-full justify-between">
-                <div className="text-3xl font-bold text-primary">
-                  {data?.totalScore?.averageScore || "0.0"}
-                </div>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="h-4 w-4 text-green-500" />
-                    <p
-                      className={`text-xs ${
-                        !data?.totalScore?.previousPeriod ||
-                        data?.totalScore?.previousPeriod > 0
-                          ? "text-green-600"
-                          : "text-red-600"
-                      } font-medium flex items-center gap-1`}
-                    >
-                      {data?.totalScore?.previousPeriod
-                        ? `${data.totalScore?.previousPeriod}% em relação ao período anterior`
-                        : "Primeiros atendimentos do período!"}
-                    </p>
-                  </div>
-                  <div className="flex gap-1 h-4 mt-2 items-center">
-                    {[1, 2, 3, 4, 5].map((star) => {
-                      const satisfactionPercentage =
-                        data?.totalScore?.satisfactionPercentage || 0;
-                      const starProgress = (satisfactionPercentage / 100) * 5; // Converte para escala de 5 estrelas
-                      const starFill = Math.min(
-                        Math.max(starProgress - (star - 1), 0),
-                        1
-                      ); // Calcula o preenchimento desta estrela
-
-                      return (
-                        <div key={star} className="relative">
-                          {/* Estrela de fundo (cinza) */}
-                          <Star className="h-4 w-4 text-gray-300" />
-                          {/* Estrela amarela sobreposta com clip */}
-                          <Star
-                            className="h-4 w-4 fill-yellow-400 text-yellow-400 absolute top-0 left-0"
-                            style={{
-                              clipPath: `polygon(0 0, ${starFill * 100}% 0, ${
-                                starFill * 100
-                              }% 100%, 0 100%)`,
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
 
             <Card className="elevated-2 hover:elevated-3 transition-all duration-300 w-1/4">
               <CardHeader className="flex flex-row items-center justify-between">
@@ -742,52 +680,6 @@ export default function DashboardPage() {
                   <div className="h-4 mt-2 items-center flex justify-center">
                     <Progress
                       value={data?.totalTickets?.percentage || 100}
-                      className=""
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="elevated-2 hover:elevated-3 transition-all duration-300 w-1/4">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-lg bg-purple-100 flex items-center justify-center">
-                    <Bot className="h-4 w-4 text-purple-600" />
-                  </div>
-                  <CardTitle className="text-sm font-medium text-gray-900">
-                    Resolução com IA
-                  </CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="flex flex-col h-full justify-between">
-                <div className="text-3xl font-bold text-primary">
-                  {data?.resolutionWithAI?.totalPercentage?.toFixed(1) || 0}%
-                </div>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-2">
-                    {!data?.resolutionWithAI?.previousPeriodPercentage ||
-                    data?.resolutionWithAI?.previousPeriodPercentage > 0 ? (
-                      <TrendingUp className="h-4 w-4 text-green-500" />
-                    ) : (
-                      <TrendingDown className="h-4 w-4 text-red-500" />
-                    )}
-                    <p
-                      className={`text-xs ${
-                        !data?.resolutionWithAI?.previousPeriodPercentage ||
-                        data?.resolutionWithAI?.previousPeriodPercentage > 0
-                          ? "text-green-600"
-                          : "text-red-600"
-                      } font-medium flex items-center gap-1`}
-                    >
-                      {data?.resolutionWithAI?.previousPeriodPercentage
-                        ? `${data.resolutionWithAI?.previousPeriodPercentage}% em relação ao período anterior`
-                        : "Primeiros atendimentos do período!"}
-                    </p>
-                  </div>
-                  <div className="h-4 mt-2 items-center flex justify-center">
-                    <Progress
-                      value={data?.resolutionWithAI?.totalPercentage || 0}
                       className=""
                     />
                   </div>

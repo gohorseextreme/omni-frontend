@@ -66,16 +66,17 @@ export const TeamSection = () => {
   };
 
   return (
-    <section id="team" className="p-24 sm:p-32">
-      <div className="text-center mb-8">
-        <h2 className="text-lg text-primary text-center mb-2 tracking-wider">
-          Equipe
-        </h2>
+    <section id="team" className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32">
+      <div className="max-w-7xl mx-auto">
+        <div className="text-center mb-8">
+          <h2 className="text-lg text-primary text-center mb-2 tracking-wider">
+            Equipe
+          </h2>
 
-        <h2 className="text-3xl md:text-4xl text-center font-bold">
-          A Equipe que faz a diferença
-        </h2>
-      </div>
+          <h2 className="text-2xl sm:text-3xl md:text-4xl text-center font-bold">
+            A Equipe que faz a diferença
+          </h2>
+        </div>
 
       <div className="grid grid-cols-2 gap-8 max-w-[600px] mx-auto">
         {teamList.map(
@@ -129,6 +130,7 @@ export const TeamSection = () => {
             </Card>
           )
         )}
+      </div>
       </div>
     </section>
   );

@@ -47,18 +47,19 @@ const featureList: FeaturesProps[] = [
 
 export const FeaturesSection = () => {
   return (
-    <section id="features" className="p-24 sm:p-32">
-      <h2 className="text-lg text-primary text-center mb-2 tracking-wider">
-        Recursos
-      </h2>
+    <section id="features" className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32">
+      <div className="max-w-7xl mx-auto">
+        <h2 className="text-lg text-primary text-center mb-2 tracking-wider">
+          Recursos
+        </h2>
 
-      <h2 className="text-3xl md:text-4xl text-center font-bold mb-4">
-        O que nos torna diferentes
-      </h2>
+        <h2 className="text-2xl sm:text-3xl md:text-4xl text-center font-bold mb-4">
+          O que nos torna diferentes
+        </h2>
 
-      <h3 className="md:w-1/2 mx-auto text-xl text-center text-muted-foreground mb-8">
-        Mais agilidade, menos custos e clientes muito mais satisfeitos.
-      </h3>
+        <h3 className="md:w-1/2 mx-auto text-base sm:text-lg md:text-xl text-center text-muted-foreground mb-8 px-4">
+          Mais agilidade, menos custos e clientes muito mais satisfeitos.
+        </h3>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {featureList.map(({ title, description }) => (
@@ -83,6 +84,7 @@ export const FeaturesSection = () => {
             </Card>
           </div>
         ))}
+      </div>
       </div>
     </section>
   );

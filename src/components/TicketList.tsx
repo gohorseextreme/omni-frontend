@@ -814,7 +814,7 @@ export function TicketList({
             </div>
             
             {!isLoading && groupsToDisplay.length > 0 && (
-              <div className="mt-4 px-2">
+              <div className="px-2">
                 <DataPagination
                   currentPage={currentPageAI}
                   totalPages={getTotalPages(groupsToDisplay.length)}
@@ -918,7 +918,7 @@ export function TicketList({
             </div>
             
             {!isLoading && groupsToDisplay.length > 0 && (
-              <div className="mt-4 px-2">
+              <div className="px-2">
                 <DataPagination
                   currentPage={currentPageInProgress}
                   totalPages={getTotalPages(groupsToDisplay.length)}
@@ -1022,7 +1022,7 @@ export function TicketList({
             </div>
             
             {!isLoading && groupsToDisplay.length > 0 && (
-              <div className="mt-4 px-2">
+              <div className="px-2">
                 <DataPagination
                   currentPage={currentPageClosed}
                   totalPages={getTotalPages(groupsToDisplay.length)}

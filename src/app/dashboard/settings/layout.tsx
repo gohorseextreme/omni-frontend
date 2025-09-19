@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Users, Plug, User, CreditCard, CircleChevronUp } from "lucide-react";
-import { useBilling } from "@/contexts/BillingContext";
 import { Badge } from "@/components/ui/badge";
 
 const settingsNavigation = [
@@ -41,12 +40,11 @@ export default function SettingsLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { subscription, isOpenBanner } = useBilling();
 
   return (
     <div
       className={`flex ${
-        isOpenBanner && subscription ? "h-[calc(100vh-50px)]" : "h-screen"
+        false ? "h-[calc(100vh-50px)]" : "h-screen"
       }`}
     >
       <div className="w-64 border-r bg-background ml-16">
@@ -84,7 +82,7 @@ export default function SettingsLayout({
         </nav>
       </div>
       <main className="flex-1 overflow-auto">
-        <div className="container py-6">{children}</div>
+        <div className="py-6">{children}</div>
       </main>
     </div>
   );

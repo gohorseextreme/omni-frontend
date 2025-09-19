@@ -46,16 +46,17 @@ const FAQList: FAQProps[] = [
 
 export const FAQSection = () => {
   return (
-    <section id="faq" className="p-24 sm:p-32">
-      <div className="text-center mb-8">
-        <h2 className="text-lg text-primary text-center mb-2 tracking-wider">
-          FAQ
-        </h2>
+    <section id="faq" className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32">
+      <div className="max-w-4xl mx-auto">
+        <div className="text-center mb-8">
+          <h2 className="text-lg text-primary text-center mb-2 tracking-wider">
+            FAQ
+          </h2>
 
-        <h2 className="text-3xl md:text-4xl text-center font-bold">
-          Perguntas Frequentes
-        </h2>
-      </div>
+          <h2 className="text-2xl sm:text-3xl md:text-4xl text-center font-bold">
+            Perguntas Frequentes
+          </h2>
+        </div>
 
       <Accordion type="single" collapsible className="AccordionRoot">
         {FAQList.map(({ question, answer, value }) => (
@@ -68,6 +69,7 @@ export const FAQSection = () => {
           </AccordionItem>
         ))}
       </Accordion>
+      </div>
     </section>
   );
 };
