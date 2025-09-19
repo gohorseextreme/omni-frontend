@@ -28,6 +28,9 @@ import {
   Trash2,
   Play,
   Pause,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
 } from "lucide-react";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatPhoneNumber } from "@/lib/utils";
@@ -42,12 +45,6 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Team } from "@/types/team";
 import { emojiCategories } from "@/constants/EmojiCategories.const";
 import { useAuth } from "@/hooks/useAuth";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 // Componente para botão de reação
 function ReactionButton({ 
@@ -385,6 +382,7 @@ export function Chat({
   const [attendingUser, setAttendingUser] = useState<{id: number, name: string, email: string} | null>(null);
   const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
   const [pendingSuggestions, setPendingSuggestions] = useState<{ticketId: number, suggestions: string[]} | null>(null);
+  const [suggestionsExpanded, setSuggestionsExpanded] = useState(false);
 
 
   // Funções para gerenciar armazenamento local das sugestões por ticket
@@ -1221,7 +1219,98 @@ export function Chat({
       </div>
 
       {/* Nível 3: Área de mensagens */}
-      <ScrollArea className="flex-1 p-4 bg-white-warm">
+      <ScrollArea className="flex-1 p-4 bg-white-warm relative" style={{
+        backgroundImage: `radial-gradient(circle at 1px 1px, rgba(0,0,0,0.07) 1px, transparent 0)`,
+        backgroundSize: '20px 20px'
+      }}>
+        {/* Sugestões de IA flutuando (apenas para usuários ENTERPRISE ACTIVE) */}
+        {aiSuggestions.length > 0 && hasEnterpriseSuggestions() && (
+          <div className="absolute top-4 left-4 right-4 z-10">
+            <div className="px-3 py-2">
+              <div className="flex items-center gap-1 mb-1.5">
+                <Bot className="h-3 w-3 text-gray-400" />
+                <span className="text-xs text-gray-400">Sugestões:</span>
+                <button
+                  onClick={() => setSuggestionsExpanded(!suggestionsExpanded)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                  title={suggestionsExpanded ? "Recolher sugestões" : "Expandir sugestões"}
+                >
+                  {suggestionsExpanded ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
+                <button
+                  onClick={() => {
+                    setAiSuggestions([]);
+                    setSuggestionsExpanded(false);
+                    if (currentTicket && hasEnterpriseSuggestions()) {
+                      clearSuggestionsFromStorage(currentTicket.id);
+                    }
+                  }}
+                  className="text-gray-300 hover:text-gray-500 transition-colors ml-auto"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+              
+              {suggestionsExpanded ? (
+                // Modo expandido - mostra texto completo em lista vertical
+                <div className="space-y-1">
+                  {aiSuggestions.map((suggestion, index) => (
+                    <button
+                      key={index}
+                      onClick={() => handleSuggestionClick(suggestion)}
+                      className="w-full bg-white-pure text-left px-2 py-1.5 rounded text-xs text-gray-600 border-2 border-transparent hover:bg-gray-50 hover:text-gray-800 transition-colors leading-relaxed flex items-start gap-1.5 bg-clip-padding"
+                      style={{
+                        background: 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box'
+                      }}
+                    >
+                      <Sparkles 
+                        className="h-3 w-3 mt-0.5 flex-shrink-0" 
+                        style={{
+                          background: 'linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981)',
+                          WebkitBackgroundClip: 'text',
+                          WebkitTextFillColor: 'transparent',
+                          backgroundClip: 'text'
+                        }}
+                      />
+                      <span className="flex-1">{suggestion}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                // Modo compacto - chips horizontais truncados
+                <div className="flex flex-wrap gap-1">
+                  {aiSuggestions.map((suggestion, index) => (
+                    <button
+                      key={index}
+                      onClick={() => handleSuggestionClick(suggestion)}
+                      className="inline-flex bg-white-pure items-center px-2 py-0.5 rounded text-xs text-gray-500 border-2 border-transparent hover:bg-gray-50 hover:text-gray-700 transition-colors max-w-[240px] gap-1 bg-clip-padding"
+                      title={suggestion}
+                      style={{
+                        background: 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box'
+                      }}
+                    >
+                      <Sparkles 
+                        className="h-3 w-3 flex-shrink-0" 
+                        style={{
+                          background: 'linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981)',
+                          WebkitBackgroundClip: 'text',
+                          WebkitTextFillColor: 'transparent',
+                          backgroundClip: 'text'
+                        }}
+                      />
+                      <span className="truncate">{suggestion.length > 50 ? suggestion.substring(0, 50) + '...' : suggestion}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 elevated-1">
             {error}
@@ -1491,52 +1580,6 @@ export function Chat({
           </div>
         )}
       </ScrollArea>
-
-      {/* Sugestões de IA (apenas para usuários ENTERPRISE ACTIVE) */}
-      {aiSuggestions.length > 0 && hasEnterpriseSuggestions() && (
-        <div className="border-t border-white-warm bg-gradient-to-r from-purple-50 to-indigo-50 p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-gradient-to-r from-purple-500 to-purple-600 flex items-center justify-center">
-                <Bot className="h-3 w-3 text-white" />
-              </div>
-              <span className="text-sm font-medium text-purple-800">Sugestões da IA</span>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setAiSuggestions([]);
-                if (currentTicket && hasEnterpriseSuggestions()) {
-                  clearSuggestionsFromStorage(currentTicket.id);
-                }
-              }}
-              className="text-purple-600 hover:text-purple-800 hover:bg-purple-100 h-6 w-6 p-0"
-            >
-              <X className="h-3 w-3" />
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-            <TooltipProvider>
-              {aiSuggestions.map((suggestion, index) => (
-                <Tooltip key={index}>
-                  <TooltipTrigger asChild>
-                    <button
-                      onClick={() => handleSuggestionClick(suggestion)}
-                      className="inline-flex items-center px-3 py-2 rounded-full bg-white border border-purple-200 text-sm text-purple-800 hover:bg-purple-50 hover:border-purple-300 transition-all duration-200 shadow-sm hover:shadow-md max-w-xs"
-                    >
-                      <span className="truncate">{suggestion}</span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="max-w-xs">{suggestion}</p>
-                  </TooltipContent>
-                </Tooltip>
-              ))}
-            </TooltipProvider>
-          </div>
-        </div>
-      )}
 
 
       {/* Nível 1: Footer */}

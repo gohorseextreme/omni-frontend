@@ -15,6 +15,7 @@ type MessageCallback = (message: TicketMessage) => void;
 type TicketCallback = (ticket: Ticket) => void;
 type ConnectCallback = () => void;
 type SuggestionsCallback = (data: WebSocketEvents["suggestions"]) => void;
+type TicketUpdatedCallback = (update: WebSocketEvents["ticket_updated"]) => void;
 
 interface ChatContextValue {
   messages: Record<number, TicketMessage[]>;
@@ -25,6 +26,7 @@ interface ChatContextValue {
   onNewTicket: (cb: TicketCallback) => () => void;
   onConnect: (cb: ConnectCallback) => () => void;
   onSuggestions: (cb: SuggestionsCallback) => () => void;
+  onTicketUpdated: (cb: TicketUpdatedCallback) => () => void;
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
@@ -46,6 +48,7 @@ export function ChatServiceProvider({ children }: ChatServiceProviderProps) {
   const ticketCallbacks = useRef<Set<TicketCallback>>(new Set());
   const connectCallbacks = useRef<Set<ConnectCallback>>(new Set());
   const suggestionsCallbacks = useRef<Set<SuggestionsCallback>>(new Set());
+  const ticketUpdatedCallbacks = useRef<Set<TicketUpdatedCallback>>(new Set());
   const isConnectedRef = useRef<boolean>(false);
 
   const [messages, setMessages] = useState<Record<number, TicketMessage[]>>({});
@@ -110,7 +113,7 @@ export function ChatServiceProvider({ children }: ChatServiceProviderProps) {
     // 🔄 Escutar atualizações de tickets
     const unsubscribeTicketUpdated = websocketService.onTicketUpdated((update) => {
       console.log('Ticket atualizado:', update);
-      // Aqui você pode implementar lógica para atualizar o ticket na UI se necessário
+      ticketUpdatedCallbacks.current.forEach((cb) => cb(update));
     });
 
     // 🤖 Escutar sugestões de IA
@@ -174,6 +177,11 @@ export function ChatServiceProvider({ children }: ChatServiceProviderProps) {
     return () => suggestionsCallbacks.current.delete(cb);
   };
 
+  const onTicketUpdated = (cb: TicketUpdatedCallback) => {
+    ticketUpdatedCallbacks.current.add(cb);
+    return () => ticketUpdatedCallbacks.current.delete(cb);
+  };
+
   const value: ChatContextValue = {
     messages,
     tickets,
@@ -183,6 +191,7 @@ export function ChatServiceProvider({ children }: ChatServiceProviderProps) {
     onNewTicket,
     onConnect,
     onSuggestions,
+    onTicketUpdated,
   };
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

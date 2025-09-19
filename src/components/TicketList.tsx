@@ -154,7 +154,7 @@ export function TicketList({
   const [currentPageInProgress, setCurrentPageInProgress] = useState(1);
   const [currentPageClosed, setCurrentPageClosed] = useState(1);
   
-  const { onNewMessage, onNewTicket, getUnreadCount } = useChat();
+  const { onNewMessage, onNewTicket, getUnreadCount, onTicketUpdated } = useChat();
   const { user } = useAuth();
 
   // Constante para itens por página
@@ -372,17 +372,40 @@ export function TicketList({
         if (index === -1) return prevTickets;
 
         const ticketToUpdate = { ...updatedTickets[index] };
+        const originalPriority = ticketToUpdate.priorityLevel;
 
+        // Verificar se a mensagem traz informações de prioridade atualizada
+        const messageWithUpdate = message as TicketMessage & { 
+          ticketPriority?: string;
+          ticketStatus?: string; 
+        };
+
+        // Atualizar mensagens
         ticketToUpdate.ticketMessages = [
           ...ticketToUpdate.ticketMessages,
           message,
         ];
 
+        // Atualizar prioridade se veio na mensagem
+        if (messageWithUpdate.ticketPriority && messageWithUpdate.ticketPriority !== ticketToUpdate.priorityLevel) {
+          console.log(`Nova mensagem atualizou prioridade do ticket ${message.ticketId} de ${originalPriority} para ${messageWithUpdate.ticketPriority}`);
+          ticketToUpdate.priorityLevel = messageWithUpdate.ticketPriority as any;
+        }
+
+        // Atualizar status se veio na mensagem  
+        if (messageWithUpdate.ticketStatus && messageWithUpdate.ticketStatus !== ticketToUpdate.status) {
+          console.log(`Nova mensagem atualizou status do ticket ${message.ticketId} para ${messageWithUpdate.ticketStatus}`);
+          ticketToUpdate.status = messageWithUpdate.ticketStatus as any;
+        }
+
         updatedTickets.splice(index, 1);
         const reordered = [ticketToUpdate, ...updatedTickets]; // put on top
 
         setHighlightedTicketId(message.ticketId);
-        setTimeout(() => setHighlightedTicketId(null), 3000); // 3s highlight
+        
+        // Se a prioridade mudou, destacar por mais tempo
+        const highlightTime = (messageWithUpdate.ticketPriority && messageWithUpdate.ticketPriority !== originalPriority) ? 5000 : 3000;
+        setTimeout(() => setHighlightedTicketId(null), highlightTime);
 
         return reordered;
       });
@@ -418,6 +441,57 @@ export function TicketList({
       unsubscribe();
     };
     }, [onNewTicket]);
+
+  // Escutar atualizações de tickets (mudanças de prioridade, status, etc)
+  useEffect(() => {
+    const unsubscribe = onTicketUpdated((update) => {
+      console.log("Ticket atualizado recebido:", update);
+      
+      setTickets((prevTickets) => {
+        const updatedTickets = [...prevTickets];
+        const index = updatedTickets.findIndex(
+          (t) => t.id === update.ticketId
+        );
+
+        if (index === -1) {
+          console.log("Ticket não encontrado para atualização:", update.ticketId);
+          return prevTickets;
+        }
+
+        const ticketToUpdate = { ...updatedTickets[index] };
+        const originalPriority = ticketToUpdate.priorityLevel;
+
+        // Atualizar propriedades do ticket com base no update
+        if (update.priority !== undefined) {
+          ticketToUpdate.priorityLevel = update.priority as any;
+        }
+        if (update.status !== undefined) {
+          ticketToUpdate.status = update.status as any;
+        }
+        if (update.areaId !== undefined) {
+          ticketToUpdate.areaId = update.areaId;
+        }
+        if (update.score !== undefined) {
+          ticketToUpdate.score = update.score;
+        }
+
+        // Se a prioridade mudou, destacar o ticket por alguns segundos
+        if (update.priority !== undefined && originalPriority !== ticketToUpdate.priorityLevel) {
+          console.log(`Prioridade do ticket ${update.ticketId} mudou de ${originalPriority} para ${ticketToUpdate.priorityLevel}`);
+          setHighlightedTicketId(update.ticketId);
+          setTimeout(() => setHighlightedTicketId(null), 5000); // 5s highlight para mudança de prioridade
+        }
+
+        updatedTickets[index] = ticketToUpdate;
+
+        return updatedTickets;
+      });
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [onTicketUpdated]);
 
   // Agrupar tickets por customer e filtrar
   const ticketGroups = groupTicketsByCustomer(tickets);
@@ -768,24 +842,70 @@ export function TicketList({
                 ) : groupsToDisplay.length > 0 ? (
                   (() => {
                     const progressGroups = groupsToDisplay;
-                    const sortedGroups = sortTicketGroupsByPriority(progressGroups);
-                    const paginatedGroups = getPaginatedItems(sortedGroups, currentPageInProgress);
+                    
+                    if (shouldShowPriorityGroups()) {
+                      const groupedByPriority = groupTicketGroupsByPriority(progressGroups);
 
-                    return (
-                      <div className="space-y-3">
-                        {paginatedGroups.map((group) => (
-                          <TicketGroupCard
-                            key={group.customerId}
-                            group={group}
-                            selected={selectedTicket?.customer?.id === group.customerId}
-                            highlighted={
-                              group.tickets.some((ticket: Ticket) => highlightedTicketId === ticket.id)
+                      return (
+                        <div className="space-y-6">
+                          {Object.entries(groupedByPriority).map(
+                            ([priority, groups]) => {
+                              if (groups.length === 0) return null;
+                              
+                              const paginatedGroups = getPaginatedItems(groups, currentPageInProgress);
+
+                              return (
+                                <div key={priority} className="space-y-3">
+                                  <div className="flex items-center gap-2 px-2">
+                                    <h3 className="text-sm font-semibold text-muted-foreground">
+                                      {getPriorityLabel(
+                                        priority as TicketPriorityLevel
+                                      )}
+                                    </h3>
+                                    <div className="flex-1 h-px bg-white-warm"></div>
+                                    <span className="text-xs text-muted-foreground">
+                                      {groups.length} conversa
+                                      {groups.length !== 1 ? "s" : ""}
+                                    </span>
+                                  </div>
+                                  {paginatedGroups.map((group) => (
+                                    <TicketGroupCard
+                                      key={group.customerId}
+                                      group={group}
+                                      selected={selectedTicket?.customer?.id === group.customerId}
+                                      highlighted={
+                                        group.tickets.some((ticket: Ticket) => highlightedTicketId === ticket.id)
+                                      }
+                                      onSelect={onTicketGroupSelect}
+                                    />
+                                  ))}
+                                </div>
+                              );
                             }
-                            onSelect={onTicketGroupSelect}
-                          />
-                        ))}
-                      </div>
-                    );
+                          )}
+                        </div>
+                      );
+                    } else {
+                      // Para planos não ENTERPRISE, mostrar lista simples ordenada por prioridade
+                      const sortedGroups = sortTicketGroupsByPriority(progressGroups);
+                      const paginatedGroups = getPaginatedItems(sortedGroups, currentPageInProgress);
+                      
+                      return (
+                        <div className="space-y-3">
+                          {paginatedGroups.map((group) => (
+                            <TicketGroupCard
+                              key={group.customerId}
+                              group={group}
+                              selected={selectedTicket?.customer?.id === group.customerId}
+                              highlighted={
+                                group.tickets.some((ticket: Ticket) => highlightedTicketId === ticket.id)
+                              }
+                              onSelect={onTicketGroupSelect}
+                            />
+                          ))}
+                        </div>
+                      );
+                    }
                   })()
                 ) : (
                   <div className="text-center py-8">
