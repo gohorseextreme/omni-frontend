@@ -11,4 +11,9 @@ export interface WebSocketEvents {
     score?: number;
     [key: string]: string | number | boolean | undefined;
   };
+  suggestions: {
+    ticketId: number;
+    messageId: number;
+    suggestions: string[];
+  };
 }

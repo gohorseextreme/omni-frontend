@@ -28,6 +28,9 @@ import {
   Trash2,
   Play,
   Pause,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
 } from "lucide-react";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatPhoneNumber } from "@/lib/utils";
@@ -41,6 +44,7 @@ import { AudioMessage } from "./AudioMessage";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Team } from "@/types/team";
 import { emojiCategories } from "@/constants/EmojiCategories.const";
+import { useAuth } from "@/hooks/useAuth";
 
 // Componente para botão de reação
 function ReactionButton({ 
@@ -352,6 +356,8 @@ export function Chat({
   handleTransferTicket,
   onTicketUpdated,
 }: ChatProps) {
+  
+  const { user } = useAuth();
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoadingInitial, setIsLoadingInitial] = useState(false);
@@ -373,14 +379,87 @@ export function Chat({
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
   const [hoveredMessageIndex, setHoveredMessageIndex] = useState<number | null>(null);
+  const [attendingUser, setAttendingUser] = useState<{id: number, name: string, email: string} | null>(null);
+  const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
+  const [pendingSuggestions, setPendingSuggestions] = useState<{ticketId: number, suggestions: string[]} | null>(null);
+  const [suggestionsExpanded, setSuggestionsExpanded] = useState(false);
+
+
+  // Funções para gerenciar armazenamento local das sugestões por ticket
+  const getSuggestionsStorageKey = (ticketId: number) => `ai_suggestions_${ticketId}`;
+  
+  const saveSuggestionsToStorage = (ticketId: number, suggestions: string[]) => {
+    try {
+      const key = getSuggestionsStorageKey(ticketId);
+      if (suggestions.length > 0) {
+        localStorage.setItem(key, JSON.stringify({
+          suggestions,
+          timestamp: Date.now()
+        }));
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch (error) {
+      console.error("Erro ao salvar sugestões no localStorage:", error);
+    }
+  };
+
+  const loadSuggestionsFromStorage = (ticketId: number): string[] => {
+    try {
+      const key = getSuggestionsStorageKey(ticketId);
+      const stored = localStorage.getItem(key);
+      
+      if (stored) {
+        const { suggestions, timestamp } = JSON.parse(stored);
+        
+        // Manter sugestões por 24 horas
+        const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+        const isValid = Date.now() - timestamp < TWENTY_FOUR_HOURS;
+        
+        if (isValid) {
+          return suggestions;
+        } else {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch (error) {
+      console.error("Erro ao carregar sugestões do localStorage:", error);
+    }
+    return [];
+  };
+
+  const clearSuggestionsFromStorage = (ticketId: number) => {
+    try {
+      const key = getSuggestionsStorageKey(ticketId);
+      localStorage.removeItem(key);
+    } catch (error) {
+      console.error("Erro ao limpar sugestões do localStorage:", error);
+    }
+  };
+
+  // Verificar se o usuário tem subscription ENTERPRISE ACTIVE
+  const hasEnterpriseSuggestions = () => {
+    const userWithSubscription = user as unknown as {
+      subscription?: {
+        planType?: string;
+        status?: string;
+      };
+    };
+    
+    const hasEnterprise = (
+      userWithSubscription?.subscription?.planType === "ENTERPRISE" &&
+      userWithSubscription?.subscription?.status === "ACTIVE"
+    );
+    return hasEnterprise;
+  };
 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { onNewMessage, markAsRead, onConnect, getUnreadCount } = useChat();
+  const { onNewMessage, markAsRead, onConnect, getUnreadCount, onSuggestions } = useChat();
   
   // Usar ref para evitar dependências infinitas
-  const chatFunctionsRef = useRef({ onNewMessage, markAsRead, onConnect });
-  chatFunctionsRef.current = { onNewMessage, markAsRead, onConnect };
+  const chatFunctionsRef = useRef({ onNewMessage, markAsRead, onConnect, onSuggestions });
+  chatFunctionsRef.current = { onNewMessage, markAsRead, onConnect, onSuggestions };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -398,6 +477,7 @@ export function Chat({
     const latestDate = new Date(latest.ticketMessages?.at(-1)?.createdAt || latest.createdAt);
     return tDate > latestDate ? t : latest;
   }, ticketGroup.tickets[0]) : null);
+
 
   // Criar uma string estável dos IDs dos tickets para usar como dependência
   const ticketIds = useMemo(() => {
@@ -468,6 +548,7 @@ export function Chat({
 
     const unsubscribe = chatFunctionsRef.current.onNewMessage((message) => {
       console.log("Chat: Nova mensagem recebida:", message);
+      
       // Verificar se a mensagem pertence ao ticket atual ou qualquer ticket do grupo
       const belongsToTickets = ticketGroup 
         ? ticketGroup.tickets.some(t => t.id === message.ticketId)
@@ -506,15 +587,55 @@ export function Chat({
       loadMessages();
     });
 
+    // 🤖 Escutar sugestões de IA
+    const unsubscribeSuggestions = chatFunctionsRef.current.onSuggestions((data) => {
+      console.log("🤖 Chat: Sugestões de IA recebidas:", data);
+      
+      // Verificar se a sugestão pertence ao ticket atual ou qualquer ticket do grupo
+      const belongsToTickets = ticketGroup 
+        ? ticketGroup.tickets.some(t => Number(t.id) === Number(data.ticketId))
+        : currentTicket && Number(data.ticketId) === Number(currentTicket.id);
+      
+      
+      if (belongsToTickets) {
+        // Se user ainda não carregou, armazenar sugestões como pendentes
+        if (!user) {
+          console.log("⏳ User ainda não carregou, salvando sugestões como pendentes");
+          setPendingSuggestions({
+            ticketId: data.ticketId,
+            suggestions: data.suggestions
+          });
+          return;
+        }
+        
+        // User carregado, verificar subscription
+        const hasEnterprise = hasEnterpriseSuggestions();
+        
+        if (hasEnterprise) {
+          console.log("🤖 Aplicando sugestões:", data.suggestions);
+          setAiSuggestions(data.suggestions);
+        } else {
+          console.log("❌ Sugestões rejeitadas: Não tem subscription ENTERPRISE");
+        }
+      } else {
+        console.log("❌ Sugestões rejeitadas: Não pertence ao ticket atual");
+      }
+    });
+
     return () => {
       unsubscribe();
       unsubscribeConnect();
+      unsubscribeSuggestions();
     };
   }, [loadMessages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Buscar dados da equipe quando o ticket tiver areaId
   useEffect(() => {
     if (!currentTicket) return;
+    
+    // Usuários com role USER não precisam carregar dados da equipe
+    if (user?.role === "USER") return;
+    
     const loadTeamData = async () => {
       if (currentTicket.areaId) {
         try {
@@ -530,7 +651,78 @@ export function Chat({
     };
 
     loadTeamData();
-  }, [currentTicket?.areaId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentTicket?.areaId, user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Buscar dados do usuário que está atendendo o ticket
+  useEffect(() => {
+    if (!currentTicket) return;
+    
+    const loadAttendingUser = async () => {
+      // Se o ticket tem um userId e é diferente do usuário logado
+      if (currentTicket.userId && currentTicket.userId !== user?.id) {
+        try {
+          const response = await fetchApi(`/api/users/${currentTicket.userId}`);
+          if (response.ok) {
+            const userData = await response.json();
+            setAttendingUser({
+              id: userData.id,
+              name: userData.name,
+              email: userData.email
+            });
+          }
+        } catch (error) {
+          console.error("Erro ao carregar dados do usuário que está atendendo:", error);
+          setAttendingUser(null);
+        }
+      } else {
+        setAttendingUser(null);
+      }
+    };
+
+    loadAttendingUser();
+  }, [currentTicket?.userId, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Carregar sugestões quando o ticket mudar (apenas para usuários ENTERPRISE ACTIVE)
+  useEffect(() => {
+    if (currentTicket && hasEnterpriseSuggestions()) {
+      const storedSuggestions = loadSuggestionsFromStorage(currentTicket.id);
+      setAiSuggestions(storedSuggestions);
+    } else {
+      setAiSuggestions([]);
+    }
+  }, [currentTicket?.id, user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Processar sugestões pendentes quando user carregar
+  useEffect(() => {
+    if (user && pendingSuggestions) {
+      console.log("👤 User carregou! Processando sugestões pendentes:", pendingSuggestions);
+      
+      // Verificar se as sugestões pendentes são para o ticket atual
+      const belongsToCurrentTicket = ticketGroup 
+        ? ticketGroup.tickets.some(t => Number(t.id) === Number(pendingSuggestions.ticketId))
+        : currentTicket && Number(pendingSuggestions.ticketId) === Number(currentTicket.id);
+      
+      if (belongsToCurrentTicket && hasEnterpriseSuggestions()) {
+        console.log("🤖 Aplicando sugestões pendentes:", pendingSuggestions.suggestions);
+        setAiSuggestions(pendingSuggestions.suggestions);
+      } else {
+        console.log("❌ Sugestões pendentes rejeitadas:", {
+          belongsToCurrentTicket,
+          hasEnterprise: hasEnterpriseSuggestions()
+        });
+      }
+      
+      // Limpar sugestões pendentes
+      setPendingSuggestions(null);
+    }
+  }, [user, pendingSuggestions, currentTicket?.id, ticketGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Salvar sugestões no localStorage sempre que mudarem (apenas para usuários ENTERPRISE ACTIVE)
+  useEffect(() => {
+    if (currentTicket && hasEnterpriseSuggestions()) {
+      saveSuggestionsToStorage(currentTicket.id, aiSuggestions);
+    }
+  }, [currentTicket?.id, aiSuggestions, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!currentTicket) return;
@@ -587,6 +779,11 @@ export function Chat({
       }
       chatFunctionsRef.current.markAsRead(currentTicket!.id);
       setNewMessage("");
+      // Limpar sugestões após enviar mensagem (apenas para usuários ENTERPRISE ACTIVE)
+      if (currentTicket && hasEnterpriseSuggestions()) {
+        setAiSuggestions([]);
+        clearSuggestionsFromStorage(currentTicket.id);
+      }
     } catch (error) {
       console.error("Chat: Erro ao enviar mensagem:", error);
       setError("Não foi possível enviar a mensagem. Tente novamente.");
@@ -793,6 +990,12 @@ export function Chat({
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
+  };
+
+  // Função para lidar com clique nas sugestões de IA
+  const handleSuggestionClick = (suggestion: string) => {
+    setNewMessage(suggestion);
+    // Manter sugestões para que o usuário possa escolher outra se quiser
   };
 
   // Função para enviar reação
@@ -1016,7 +1219,98 @@ export function Chat({
       </div>
 
       {/* Nível 3: Área de mensagens */}
-      <ScrollArea className="flex-1 p-4 bg-white-warm">
+      <ScrollArea className="flex-1 p-4 bg-white-warm relative" style={{
+        backgroundImage: `radial-gradient(circle at 1px 1px, rgba(0,0,0,0.07) 1px, transparent 0)`,
+        backgroundSize: '20px 20px'
+      }}>
+        {/* Sugestões de IA flutuando (apenas para usuários ENTERPRISE ACTIVE) */}
+        {aiSuggestions.length > 0 && hasEnterpriseSuggestions() && (
+          <div className="absolute top-4 left-4 right-4 z-10">
+            <div className="px-3 py-2">
+              <div className="flex items-center gap-1 mb-1.5">
+                <Bot className="h-3 w-3 text-gray-400" />
+                <span className="text-xs text-gray-400">Sugestões:</span>
+                <button
+                  onClick={() => setSuggestionsExpanded(!suggestionsExpanded)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                  title={suggestionsExpanded ? "Recolher sugestões" : "Expandir sugestões"}
+                >
+                  {suggestionsExpanded ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
+                <button
+                  onClick={() => {
+                    setAiSuggestions([]);
+                    setSuggestionsExpanded(false);
+                    if (currentTicket && hasEnterpriseSuggestions()) {
+                      clearSuggestionsFromStorage(currentTicket.id);
+                    }
+                  }}
+                  className="text-gray-300 hover:text-gray-500 transition-colors ml-auto"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+              
+              {suggestionsExpanded ? (
+                // Modo expandido - mostra texto completo em lista vertical
+                <div className="space-y-1">
+                  {aiSuggestions.map((suggestion, index) => (
+                    <button
+                      key={index}
+                      onClick={() => handleSuggestionClick(suggestion)}
+                      className="w-full bg-white-pure text-left px-2 py-1.5 rounded text-xs text-gray-600 border-2 border-transparent hover:bg-gray-50 hover:text-gray-800 transition-colors leading-relaxed flex items-start gap-1.5 bg-clip-padding"
+                      style={{
+                        background: 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box'
+                      }}
+                    >
+                      <Sparkles 
+                        className="h-3 w-3 mt-0.5 flex-shrink-0" 
+                        style={{
+                          background: 'linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981)',
+                          WebkitBackgroundClip: 'text',
+                          WebkitTextFillColor: 'transparent',
+                          backgroundClip: 'text'
+                        }}
+                      />
+                      <span className="flex-1">{suggestion}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                // Modo compacto - chips horizontais truncados
+                <div className="flex flex-wrap gap-1">
+                  {aiSuggestions.map((suggestion, index) => (
+                    <button
+                      key={index}
+                      onClick={() => handleSuggestionClick(suggestion)}
+                      className="inline-flex bg-white-pure items-center px-2 py-0.5 rounded text-xs text-gray-500 border-2 border-transparent hover:bg-gray-50 hover:text-gray-700 transition-colors max-w-[240px] gap-1 bg-clip-padding"
+                      title={suggestion}
+                      style={{
+                        background: 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box'
+                      }}
+                    >
+                      <Sparkles 
+                        className="h-3 w-3 flex-shrink-0" 
+                        style={{
+                          background: 'linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981)',
+                          WebkitBackgroundClip: 'text',
+                          WebkitTextFillColor: 'transparent',
+                          backgroundClip: 'text'
+                        }}
+                      />
+                      <span className="truncate">{suggestion.length > 50 ? suggestion.substring(0, 50) + '...' : suggestion}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 elevated-1">
             {error}
@@ -1182,6 +1476,20 @@ export function Chat({
                                   height={150}
                                   className="rounded-lg w-full h-auto object-cover"
                                 />
+                                {/* Exibir caption se existir */}
+                                {(message as TicketMessage & { guestCaption?: string }).guestCaption && (
+                                  <p
+                                    className={`text-sm leading-relaxed ${
+                                      message.senderType === "AI" ||
+                                      message.senderType === SenderType.USER ||
+                                      message.senderType === "OMNIFY"
+                                        ? "text-white/90"
+                                        : "text-foreground"
+                                    }`}
+                                  >
+                                    {(message as TicketMessage & { guestCaption?: string }).guestCaption}
+                                  </p>
+                                )}
                                 <p
                                   className={`text-xs ${
                                     message.senderType === "AI" ||
@@ -1273,6 +1581,7 @@ export function Chat({
         )}
       </ScrollArea>
 
+
       {/* Nível 1: Footer */}
       <div className="min-h-[73px] border-t border-white-warm bg-white-pure shadow-white-soft flex items-center justify-center">
         {/* Inputs de arquivo ocultos */}
@@ -1298,7 +1607,22 @@ export function Chat({
         />
 
         <div className="flex gap-3 w-full p-4">
-          {currentTicket.status === TicketStatus.AI ? (
+          {/* Verificar se outro usuário está atendendo */}
+          {currentTicket.userId && currentTicket.userId !== user?.id ? (
+            <div className="flex w-full items-center justify-center gap-6">
+              <p className="text-muted-foreground font-medium flex justify-center items-center">
+                Este atendimento está sendo realizado por{" "}
+                <span className="ml-1 font-semibold text-blue-700">
+                  {attendingUser?.name || "outro usuário"}
+                </span>
+                {attendingUser && (
+                  <span className="ml-2 bg-blue-100 text-blue-700 px-2 py-1 rounded-full text-xs">
+                    {attendingUser.email}
+                  </span>
+                )}
+              </p>
+            </div>
+          ) : currentTicket.status === TicketStatus.AI ? (
             <div className="flex w-full items-center justify-center gap-6">
               <p className="text-muted-foreground font-medium flex justify-center items-center">
                 O atendimento está sendo realizado por um agente de inteligência
