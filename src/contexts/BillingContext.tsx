@@ -100,7 +100,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
 
       if (
-        (!data || data.status === "INACTIVE" || data.planType !== "FREE") &&
+        (!data || (data.status === "INACTIVE" && data.planType !== "FREE")) &&
         currentPath.startsWith("/dashboard")
       ) {
         window.location.href = "/pricing";
