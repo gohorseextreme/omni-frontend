@@ -63,9 +63,9 @@ export default function DashboardLayout({
           </>
         </div>
       )}
-      <div className={`flex ${false ? "h-[calc(100vh-50px)]" : "h-screen"}`}>
+      <div className={`fixed inset-0 flex overflow-hidden`}>
         <AppSidebar />
-        <main className="flex-1">{children}</main>
+        <main className="flex-1 min-h-0 overflow-auto">{children}</main>
       </div>
     </>
   );

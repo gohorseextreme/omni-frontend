@@ -4,7 +4,7 @@ import { UseFormReturn } from "react-hook-form";
 import { SignUpFormData } from "../schema";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
-// import dynamic from "next/dynamic";s
+// import dynamic from "next/dynamic";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 
 // const MaskedInput = dynamic(() => import("@/components/ui/masked-input").then(mod => mod.MaskedInput), {

@@ -9,7 +9,7 @@ import {
   Users,
   Settings,
   Bell,
-  // HelpCircle,
+  HelpCircle,
   User,
   Building2,
   Archive,
@@ -89,11 +89,11 @@ const options = [
     icon: Settings,
     roles: [UserRole.ADMIN],
   },
-  // {
-  //   name: "Ajuda",
-  //   href: "/dashboard/help",
-  //   icon: HelpCircle,
-  // },
+  {
+    name: "Ajuda",
+    href: "https://vertify.gitbook.io/vertify-docs/",
+    icon: HelpCircle,
+  },
   {
     name: "Perfil",
     href: "/dashboard/profile",
@@ -264,8 +264,8 @@ export function AppSidebar() {
                         >
                           <Avatar>
                             <AvatarImage
-                              src="https://github.com/shadcn.png"
-                              alt="@shadcn"
+                              src={user?.profilePicture || user?.profilePictureUrl || undefined}
+                              alt={user?.name || "Usuário"}
                             />
                             <AvatarFallback>
                               {user?.name?.charAt(0).toUpperCase() || "U"}

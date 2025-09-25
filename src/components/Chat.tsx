@@ -474,16 +474,10 @@ export function Chat({
 
   // Verificar se o usuário tem subscription ENTERPRISE ACTIVE
   const hasEnterpriseSuggestions = () => {
-    const userWithSubscription = user as unknown as {
-      subscription?: {
-        planType?: string;
-        status?: string;
-      };
-    };
-
+    console.log("user?.company?.subscription", user?.company?.subscription);
     const hasEnterprise =
-      userWithSubscription?.subscription?.planType === "ENTERPRISE" &&
-      userWithSubscription?.subscription?.status === "ACTIVE";
+      user?.company?.subscription?.planType === "ENTERPRISE" &&
+      user?.company?.subscription?.status === "ACTIVE";
     return hasEnterprise;
   };
 

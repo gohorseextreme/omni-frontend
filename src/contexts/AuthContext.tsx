@@ -16,6 +16,7 @@ interface AuthContextType {
   loading: boolean;
   isAuthenticated: boolean;
   hasRole: (roles?: UserRole[]) => boolean;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -23,6 +24,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   isAuthenticated: false,
   hasRole: () => false,
+  refreshUser: async () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -54,41 +56,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Função para buscar e atualizar o usuário autenticado
+  const refreshUser = async () => {
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      const response = await fetch("/api/auth/profile", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (!response.ok) {
+        handleLogout();
+        return;
+      }
+
+      const userData = await response.json();
+      console.log("AuthContext: Dados do usuário carregados:", userData);
+      setUser(userData);
+      setMixpanelUser(userData);
+    } catch (err) {
+      console.error("AuthContext: Erro ao carregar dados do usuário:", err);
+      handleLogout();
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Carregamento inicial do usuário
   useEffect(() => {
-    async function loadUser() {
-      try {
-        const token = getAuthToken();
-        if (!token) {
-          setLoading(false);
-          return;
-        }
-
-        const response = await fetch("/api/auth/profile", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!response.ok) {
-          handleLogout();
-          return;
-        }
-
-        const userData = await response.json();
-        console.log("AuthContext: Dados do usuário carregados:", userData);
-        setUser(userData);
-        setMixpanelUser(userData);
-      } catch (err) {
-        console.error("AuthContext: Erro ao carregar dados do usuário:", err);
-        handleLogout();
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadUser();
+    refreshUser();
   }, []);
 
   // Monitoramento contínuo do token
@@ -138,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         isAuthenticated: !!user,
         hasRole,
+        refreshUser,
       }}
     >
       {children}

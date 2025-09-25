@@ -11,6 +11,7 @@ export interface User {
   state: string;
   phone: string;
   profilePictureUrl: string;
+  profilePicture?: string;
   areaId: number;
   companyId: number;
   company: Company;
