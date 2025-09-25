@@ -38,8 +38,7 @@ const PLANS: Plan[] = [
   {
     id: "empresarial",
     name: "Empresarial",
-    description:
-      "Perfeito para empresas que precisam de mais recursos",
+    description: "Perfeito para empresas que precisam de mais recursos",
     productId: "prod_S4pWVf0oiJPawZ",
     popular: true,
     features: [
@@ -101,7 +100,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
 
       if (
-        (!data || data.status === "INACTIVE") &&
+        (!data || (data.status === "INACTIVE" && data.planType !== "FREE")) &&
         currentPath.startsWith("/dashboard")
       ) {
         window.location.href = "/pricing";

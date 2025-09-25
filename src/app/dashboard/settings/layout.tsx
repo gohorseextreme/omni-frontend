@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Users, Plug, User, CreditCard, CircleChevronUp } from "lucide-react";
+import {
+  Users,
+  Plug,
+  User,
+  CreditCard,
+  CircleChevronUp,
+  Building2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 const settingsNavigation = [
@@ -12,6 +19,12 @@ const settingsNavigation = [
     href: "/dashboard/settings/profile",
     icon: User,
     description: "Gerenciar perfil",
+  },
+  {
+    name: "Empresa",
+    href: "/dashboard/settings/company",
+    icon: Building2,
+    description: "Gerenciar empresa",
   },
   {
     name: "Usuários",
@@ -42,11 +55,7 @@ export default function SettingsLayout({
   const pathname = usePathname();
 
   return (
-    <div
-      className={`flex ${
-        false ? "h-[calc(100vh-50px)]" : "h-screen"
-      }`}
-    >
+    <div className={`flex h-full min-h-0`}>
       <div className="w-64 border-r bg-background ml-16">
         <div className="flex flex-col gap-2 p-6">
           <h2 className="text-lg font-semibold">Configurações</h2>
@@ -81,7 +90,7 @@ export default function SettingsLayout({
           })}
         </nav>
       </div>
-      <main className="flex-1 overflow-auto">
+      <main className="flex-1 min-h-0 overflow-auto">
         <div className="py-6">{children}</div>
       </main>
     </div>

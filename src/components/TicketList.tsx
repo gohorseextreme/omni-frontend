@@ -148,25 +148,19 @@ export function TicketList({
   const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
   const [teamFilter, setTeamFilter] = useState<number | null>(null);
   const [userFilter, setUserFilter] = useState<number | null>(null);
-  
-  // Estados de paginação para cada tab
   const [currentPageAI, setCurrentPageAI] = useState(1);
   const [currentPageInProgress, setCurrentPageInProgress] = useState(1);
   const [currentPageClosed, setCurrentPageClosed] = useState(1);
   
   const { onNewMessage, onNewTicket, getUnreadCount, onTicketUpdated } = useChat();
   const { user } = useAuth();
-
-  // Constante para itens por página
   const ITEMS_PER_PAGE = 10;
 
-  // Função para verificar se deve mostrar grupos de prioridade
     const shouldShowPriorityGroups = () => {
-    return (user as unknown as {subscription?: {planType?: string, status?: string}})?.subscription?.planType === "ENTERPRISE" && 
-           (user as unknown as {subscription?: {planType?: string, status?: string}})?.subscription?.status === "ACTIVE";
+    return user?.company?.subscription?.planType === "ENTERPRISE" && 
+           user?.company?.subscription?.status === "ACTIVE";
   };
 
-  // Funções de paginação
   const getTotalPages = (itemsCount: number) => {
     return Math.ceil(itemsCount / ITEMS_PER_PAGE);
   };

@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import React, {
+  useEffect,
+  useState,
+  useRef,
+  useCallback,
+  useMemo,
+} from "react";
 import {
   Ticket,
   TicketMessage,
@@ -47,11 +53,11 @@ import { emojiCategories } from "@/constants/EmojiCategories.const";
 import { useAuth } from "@/hooks/useAuth";
 
 // Componente para botão de reação
-function ReactionButton({ 
-  messageApiId, 
+function ReactionButton({
+  messageApiId,
   onReactionSelect,
-  isVisible 
-}: { 
+  isVisible,
+}: {
   messageApiId?: string;
   onReactionSelect: (messageApiId: string, emoji: string) => void;
   isVisible: boolean;
@@ -60,7 +66,7 @@ function ReactionButton({
 
   if (!messageApiId || !isVisible) return null;
 
-  const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+  const quickEmojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
   const handleQuickReaction = (emoji: string) => {
     onReactionSelect(messageApiId, emoji);
@@ -106,39 +112,41 @@ function ReactionButton({
 }
 
 // Componente para exibir reações de uma mensagem
-function MessageReactions({ 
-  reactions
-}: { 
-  reactions: TicketMessage[]; 
-}) {
+function MessageReactions({ reactions }: { reactions: TicketMessage[] }) {
   if (!reactions || reactions.length === 0) return null;
 
   // Agrupar reações por emoji
-  const groupedReactions = reactions.reduce((acc, reaction) => {
-    const emoji = reaction.message;
-    if (!acc[emoji]) {
-      acc[emoji] = {
-        emoji,
-        count: 0,
-        senders: []
-      };
-    }
-    acc[emoji].count++;
-    acc[emoji].senders.push({
-      senderType: reaction.senderType,
-      senderName: reaction.senderName,
-      senderIdentifier: reaction.senderIdentifier
-    });
-    return acc;
-  }, {} as Record<string, {
-    emoji: string;
-    count: number;
-    senders: Array<{
-      senderType: string;
-      senderName?: string;
-      senderIdentifier: string;
-    }>;
-  }>);
+  const groupedReactions = reactions.reduce(
+    (acc, reaction) => {
+      const emoji = reaction.message;
+      if (!acc[emoji]) {
+        acc[emoji] = {
+          emoji,
+          count: 0,
+          senders: [],
+        };
+      }
+      acc[emoji].count++;
+      acc[emoji].senders.push({
+        senderType: reaction.senderType,
+        senderName: reaction.senderName,
+        senderIdentifier: reaction.senderIdentifier,
+      });
+      return acc;
+    },
+    {} as Record<
+      string,
+      {
+        emoji: string;
+        count: number;
+        senders: Array<{
+          senderType: string;
+          senderName?: string;
+          senderIdentifier: string;
+        }>;
+      }
+    >
+  );
 
   return (
     <div className="flex flex-wrap gap-1 mt-1 mb-1">
@@ -146,7 +154,9 @@ function MessageReactions({
         <div
           key={index}
           className="inline-flex items-center gap-0.5 cursor-pointer"
-          title={`${reactionGroup.emoji} - ${reactionGroup.senders.map(s => s.senderName || s.senderIdentifier).join(', ')}`}
+          title={`${reactionGroup.emoji} - ${reactionGroup.senders
+            .map((s) => s.senderName || s.senderIdentifier)
+            .join(", ")}`}
         >
           <span className="text-lg leading-none">{reactionGroup.emoji}</span>
           {reactionGroup.count > 1 && (
@@ -161,7 +171,13 @@ function MessageReactions({
 }
 
 // Componente de separação entre tickets
-function TicketSeparator({ ticketId, createdAt }: { ticketId: number; createdAt: string }) {
+function TicketSeparator({
+  ticketId,
+  createdAt,
+}: {
+  ticketId: number;
+  createdAt: string;
+}) {
   return (
     <div className="flex justify-center my-8">
       <div className="relative">
@@ -181,7 +197,8 @@ function TicketSeparator({ ticketId, createdAt }: { ticketId: number; createdAt:
                 <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
               </div>
               <p className="text-xs text-blue-600 font-medium">
-                Ticket #{ticketId} • {new Date(createdAt).toLocaleString("pt-BR", {
+                Ticket #{ticketId} •{" "}
+                {new Date(createdAt).toLocaleString("pt-BR", {
                   day: "2-digit",
                   month: "2-digit",
                   year: "numeric",
@@ -203,7 +220,11 @@ interface PVTVideoMessageProps {
   createdAt: Date;
 }
 
-function PVTVideoMessage({ videoUrl, senderType, createdAt }: PVTVideoMessageProps) {
+function PVTVideoMessage({
+  videoUrl,
+  senderType,
+  createdAt,
+}: PVTVideoMessageProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -241,7 +262,7 @@ function PVTVideoMessage({ videoUrl, senderType, createdAt }: PVTVideoMessagePro
           playsInline
           muted={false}
         />
-        <div 
+        <div
           className="absolute inset-0 flex items-center justify-center cursor-pointer"
           onClick={handlePlayPause}
         >
@@ -290,7 +311,7 @@ function VideoMessage({ videoUrl, senderType, createdAt }: VideoMessageProps) {
   return (
     <>
       <div className="space-y-2">
-        <div 
+        <div
           className="relative cursor-pointer group"
           onClick={() => setIsModalOpen(true)}
         >
@@ -356,7 +377,6 @@ export function Chat({
   handleTransferTicket,
   onTicketUpdated,
 }: ChatProps) {
-  
   const { user } = useAuth();
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
@@ -378,24 +398,39 @@ export function Chat({
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [teamData, setTeamData] = useState<Team | null>(null);
-  const [hoveredMessageIndex, setHoveredMessageIndex] = useState<number | null>(null);
-  const [attendingUser, setAttendingUser] = useState<{id: number, name: string, email: string} | null>(null);
+  const [hoveredMessageIndex, setHoveredMessageIndex] = useState<number | null>(
+    null
+  );
+  const [attendingUser, setAttendingUser] = useState<{
+    id: number;
+    name: string;
+    email: string;
+  } | null>(null);
   const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
-  const [pendingSuggestions, setPendingSuggestions] = useState<{ticketId: number, suggestions: string[]} | null>(null);
+  const [pendingSuggestions, setPendingSuggestions] = useState<{
+    ticketId: number;
+    suggestions: string[];
+  } | null>(null);
   const [suggestionsExpanded, setSuggestionsExpanded] = useState(false);
 
-
   // Funções para gerenciar armazenamento local das sugestões por ticket
-  const getSuggestionsStorageKey = (ticketId: number) => `ai_suggestions_${ticketId}`;
-  
-  const saveSuggestionsToStorage = (ticketId: number, suggestions: string[]) => {
+  const getSuggestionsStorageKey = (ticketId: number) =>
+    `ai_suggestions_${ticketId}`;
+
+  const saveSuggestionsToStorage = (
+    ticketId: number,
+    suggestions: string[]
+  ) => {
     try {
       const key = getSuggestionsStorageKey(ticketId);
       if (suggestions.length > 0) {
-        localStorage.setItem(key, JSON.stringify({
-          suggestions,
-          timestamp: Date.now()
-        }));
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            suggestions,
+            timestamp: Date.now(),
+          })
+        );
       } else {
         localStorage.removeItem(key);
       }
@@ -408,14 +443,14 @@ export function Chat({
     try {
       const key = getSuggestionsStorageKey(ticketId);
       const stored = localStorage.getItem(key);
-      
+
       if (stored) {
         const { suggestions, timestamp } = JSON.parse(stored);
-        
+
         // Manter sugestões por 24 horas
         const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
         const isValid = Date.now() - timestamp < TWENTY_FOUR_HOURS;
-        
+
         if (isValid) {
           return suggestions;
         } else {
@@ -439,68 +474,84 @@ export function Chat({
 
   // Verificar se o usuário tem subscription ENTERPRISE ACTIVE
   const hasEnterpriseSuggestions = () => {
-    const userWithSubscription = user as unknown as {
-      subscription?: {
-        planType?: string;
-        status?: string;
-      };
-    };
-    
-    const hasEnterprise = (
-      userWithSubscription?.subscription?.planType === "ENTERPRISE" &&
-      userWithSubscription?.subscription?.status === "ACTIVE"
-    );
+    console.log("user?.company?.subscription", user?.company?.subscription);
+    const hasEnterprise =
+      user?.company?.subscription?.planType === "ENTERPRISE" &&
+      user?.company?.subscription?.status === "ACTIVE";
     return hasEnterprise;
   };
 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { onNewMessage, markAsRead, onConnect, getUnreadCount, onSuggestions } = useChat();
-  
+  const { onNewMessage, markAsRead, onConnect, getUnreadCount, onSuggestions } =
+    useChat();
+
   // Usar ref para evitar dependências infinitas
-  const chatFunctionsRef = useRef({ onNewMessage, markAsRead, onConnect, onSuggestions });
-  chatFunctionsRef.current = { onNewMessage, markAsRead, onConnect, onSuggestions };
+  const chatFunctionsRef = useRef({
+    onNewMessage,
+    markAsRead,
+    onConnect,
+    onSuggestions,
+  });
+  chatFunctionsRef.current = {
+    onNewMessage,
+    markAsRead,
+    onConnect,
+    onSuggestions,
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const messageKeysRef = useRef<Set<string>>(new Set());
   const getMessageKey = (msg: TicketMessage) =>
-    msg.apiId || 
+    msg.apiId ||
     msg.id?.toString() ||
     `${msg.senderIdentifier}-${new Date(msg.createdAt).getTime()}-${
       msg.message
     }-${msg.messageType}`;
 
   // Usar o ticket passado diretamente ou o mais recente do grupo
-  const currentTicket = ticket || (ticketGroup ? ticketGroup.tickets.reduce((latest, t) => {
-    const tDate = new Date(t.ticketMessages?.at(-1)?.createdAt || t.createdAt);
-    const latestDate = new Date(latest.ticketMessages?.at(-1)?.createdAt || latest.createdAt);
-    return tDate > latestDate ? t : latest;
-  }, ticketGroup.tickets[0]) : null);
-
+  const currentTicket =
+    ticket ||
+    (ticketGroup
+      ? ticketGroup.tickets.reduce((latest, t) => {
+          const tDate = new Date(
+            t.ticketMessages?.at(-1)?.createdAt || t.createdAt
+          );
+          const latestDate = new Date(
+            latest.ticketMessages?.at(-1)?.createdAt || latest.createdAt
+          );
+          return tDate > latestDate ? t : latest;
+        }, ticketGroup.tickets[0])
+      : null);
 
   // Criar uma string estável dos IDs dos tickets para usar como dependência
   const ticketIds = useMemo(() => {
     if (ticketGroup) {
-      return ticketGroup.tickets.map(t => t.id).sort().join(',');
+      return ticketGroup.tickets
+        .map((t) => t.id)
+        .sort()
+        .join(",");
     }
-    return ticket?.id?.toString() || '';
+    return ticket?.id?.toString() || "";
   }, [ticketGroup, ticket?.id]);
 
   const loadMessages = useCallback(async () => {
     if (!currentTicket) return;
-    
+
     try {
       setIsLoadingInitial(true);
       setError(null);
-      
+
       let allMessages: (TicketMessage & { ticketId: number })[] = [];
-      
+
       if (ticketGroup) {
         // Carregar mensagens de todos os tickets do grupo
         const ticketMessages = await Promise.all(
           ticketGroup.tickets.map(async (ticketItem) => {
-            const response = await fetchApi(`/api/tickets/${ticketItem.id}/messages`);
+            const response = await fetchApi(
+              `/api/tickets/${ticketItem.id}/messages`
+            );
             const messages = await response.json();
             return messages.map((msg: TicketMessage) => ({
               ...msg,
@@ -508,14 +559,18 @@ export function Chat({
             }));
           })
         );
-        
+
         allMessages = ticketMessages.flat();
-        
+
         // Marcar todos os tickets como lidos
-        ticketGroup.tickets.forEach(ticketItem => chatFunctionsRef.current.markAsRead(ticketItem.id));
+        ticketGroup.tickets.forEach((ticketItem) =>
+          chatFunctionsRef.current.markAsRead(ticketItem.id)
+        );
       } else {
         // Carregar mensagens apenas do ticket atual
-        const response = await fetchApi(`/api/tickets/${currentTicket.id}/messages`);
+        const response = await fetchApi(
+          `/api/tickets/${currentTicket.id}/messages`
+        );
         const loadedMessages = await response.json();
         allMessages = loadedMessages.map((msg: TicketMessage) => ({
           ...msg,
@@ -523,13 +578,13 @@ export function Chat({
         }));
         chatFunctionsRef.current.markAsRead(currentTicket.id);
       }
-      
+
       // Ordenar mensagens por data
-      allMessages.sort((a, b) => 
-        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      allMessages.sort(
+        (a, b) =>
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
       );
-      
-      
+
       messageKeysRef.current = new Set(
         allMessages.map((m) => getMessageKey(m))
       );
@@ -548,12 +603,12 @@ export function Chat({
 
     const unsubscribe = chatFunctionsRef.current.onNewMessage((message) => {
       console.log("Chat: Nova mensagem recebida:", message);
-      
+
       // Verificar se a mensagem pertence ao ticket atual ou qualquer ticket do grupo
-      const belongsToTickets = ticketGroup 
-        ? ticketGroup.tickets.some(t => t.id === message.ticketId)
+      const belongsToTickets = ticketGroup
+        ? ticketGroup.tickets.some((t) => t.id === message.ticketId)
         : currentTicket && message.ticketId === currentTicket.id;
-        
+
       if (belongsToTickets) {
         const key = getMessageKey(message);
         if (!messageKeysRef.current.has(key)) {
@@ -561,19 +616,24 @@ export function Chat({
           // Garantir que a mensagem tenha o ticketId correto (sempre como number)
           const messageWithTicketId = {
             ...message,
-            ticketId: Number(message.ticketId || currentTicket!.id)
+            ticketId: Number(message.ticketId || currentTicket!.id),
           };
-          
-          
+
           setMessages((prev) => {
             // Se for uma reação, verificar se já existe uma reação temporária e removê-la
-            if (message.messageType === MessageType.REACTION && message.reactingTo) {
-              const filteredPrev = prev.filter(existingMsg => 
-                !(existingMsg.messageType === MessageType.REACTION &&
-                  existingMsg.reactingTo === message.reactingTo &&
-                  existingMsg.message === message.message &&
-                  existingMsg.senderType === message.senderType &&
-                  existingMsg.apiId?.startsWith('temp-reaction-'))
+            if (
+              message.messageType === MessageType.REACTION &&
+              message.reactingTo
+            ) {
+              const filteredPrev = prev.filter(
+                (existingMsg) =>
+                  !(
+                    existingMsg.messageType === MessageType.REACTION &&
+                    existingMsg.reactingTo === message.reactingTo &&
+                    existingMsg.message === message.message &&
+                    existingMsg.senderType === message.senderType &&
+                    existingMsg.apiId?.startsWith("temp-reaction-")
+                  )
               );
               return [...filteredPrev, messageWithTicketId];
             }
@@ -588,39 +648,46 @@ export function Chat({
     });
 
     // 🤖 Escutar sugestões de IA
-    const unsubscribeSuggestions = chatFunctionsRef.current.onSuggestions((data) => {
-      console.log("🤖 Chat: Sugestões de IA recebidas:", data);
-      
-      // Verificar se a sugestão pertence ao ticket atual ou qualquer ticket do grupo
-      const belongsToTickets = ticketGroup 
-        ? ticketGroup.tickets.some(t => Number(t.id) === Number(data.ticketId))
-        : currentTicket && Number(data.ticketId) === Number(currentTicket.id);
-      
-      
-      if (belongsToTickets) {
-        // Se user ainda não carregou, armazenar sugestões como pendentes
-        if (!user) {
-          console.log("⏳ User ainda não carregou, salvando sugestões como pendentes");
-          setPendingSuggestions({
-            ticketId: data.ticketId,
-            suggestions: data.suggestions
-          });
-          return;
-        }
-        
-        // User carregado, verificar subscription
-        const hasEnterprise = hasEnterpriseSuggestions();
-        
-        if (hasEnterprise) {
-          console.log("🤖 Aplicando sugestões:", data.suggestions);
-          setAiSuggestions(data.suggestions);
+    const unsubscribeSuggestions = chatFunctionsRef.current.onSuggestions(
+      (data) => {
+        console.log("🤖 Chat: Sugestões de IA recebidas:", data);
+
+        // Verificar se a sugestão pertence ao ticket atual ou qualquer ticket do grupo
+        const belongsToTickets = ticketGroup
+          ? ticketGroup.tickets.some(
+              (t) => Number(t.id) === Number(data.ticketId)
+            )
+          : currentTicket && Number(data.ticketId) === Number(currentTicket.id);
+
+        if (belongsToTickets) {
+          // Se user ainda não carregou, armazenar sugestões como pendentes
+          if (!user) {
+            console.log(
+              "⏳ User ainda não carregou, salvando sugestões como pendentes"
+            );
+            setPendingSuggestions({
+              ticketId: data.ticketId,
+              suggestions: data.suggestions,
+            });
+            return;
+          }
+
+          // User carregado, verificar subscription
+          const hasEnterprise = hasEnterpriseSuggestions();
+
+          if (hasEnterprise) {
+            console.log("🤖 Aplicando sugestões:", data.suggestions);
+            setAiSuggestions(data.suggestions);
+          } else {
+            console.log(
+              "❌ Sugestões rejeitadas: Não tem subscription ENTERPRISE"
+            );
+          }
         } else {
-          console.log("❌ Sugestões rejeitadas: Não tem subscription ENTERPRISE");
+          console.log("❌ Sugestões rejeitadas: Não pertence ao ticket atual");
         }
-      } else {
-        console.log("❌ Sugestões rejeitadas: Não pertence ao ticket atual");
       }
-    });
+    );
 
     return () => {
       unsubscribe();
@@ -632,10 +699,10 @@ export function Chat({
   // Buscar dados da equipe quando o ticket tiver areaId
   useEffect(() => {
     if (!currentTicket) return;
-    
+
     // Usuários com role USER não precisam carregar dados da equipe
     if (user?.role === "USER") return;
-    
+
     const loadTeamData = async () => {
       if (currentTicket.areaId) {
         try {
@@ -656,7 +723,7 @@ export function Chat({
   // Buscar dados do usuário que está atendendo o ticket
   useEffect(() => {
     if (!currentTicket) return;
-    
+
     const loadAttendingUser = async () => {
       // Se o ticket tem um userId e é diferente do usuário logado
       if (currentTicket.userId && currentTicket.userId !== user?.id) {
@@ -667,11 +734,14 @@ export function Chat({
             setAttendingUser({
               id: userData.id,
               name: userData.name,
-              email: userData.email
+              email: userData.email,
             });
           }
         } catch (error) {
-          console.error("Erro ao carregar dados do usuário que está atendendo:", error);
+          console.error(
+            "Erro ao carregar dados do usuário que está atendendo:",
+            error
+          );
           setAttendingUser(null);
         }
       } else {
@@ -695,23 +765,32 @@ export function Chat({
   // Processar sugestões pendentes quando user carregar
   useEffect(() => {
     if (user && pendingSuggestions) {
-      console.log("👤 User carregou! Processando sugestões pendentes:", pendingSuggestions);
-      
+      console.log(
+        "👤 User carregou! Processando sugestões pendentes:",
+        pendingSuggestions
+      );
+
       // Verificar se as sugestões pendentes são para o ticket atual
-      const belongsToCurrentTicket = ticketGroup 
-        ? ticketGroup.tickets.some(t => Number(t.id) === Number(pendingSuggestions.ticketId))
-        : currentTicket && Number(pendingSuggestions.ticketId) === Number(currentTicket.id);
-      
+      const belongsToCurrentTicket = ticketGroup
+        ? ticketGroup.tickets.some(
+            (t) => Number(t.id) === Number(pendingSuggestions.ticketId)
+          )
+        : currentTicket &&
+          Number(pendingSuggestions.ticketId) === Number(currentTicket.id);
+
       if (belongsToCurrentTicket && hasEnterpriseSuggestions()) {
-        console.log("🤖 Aplicando sugestões pendentes:", pendingSuggestions.suggestions);
+        console.log(
+          "🤖 Aplicando sugestões pendentes:",
+          pendingSuggestions.suggestions
+        );
         setAiSuggestions(pendingSuggestions.suggestions);
       } else {
         console.log("❌ Sugestões pendentes rejeitadas:", {
           belongsToCurrentTicket,
-          hasEnterprise: hasEnterpriseSuggestions()
+          hasEnterprise: hasEnterpriseSuggestions(),
         });
       }
-      
+
       // Limpar sugestões pendentes
       setPendingSuggestions(null);
     }
@@ -754,16 +833,19 @@ export function Chat({
     try {
       setIsSendingMessage(true);
       setError(null);
-      const response = await fetchApi(`/api/tickets/${currentTicket!.id}/messages`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: newMessage,
-          sender: "USER",
-        }),
-      });
+      const response = await fetchApi(
+        `/api/tickets/${currentTicket!.id}/messages`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: newMessage,
+            sender: "USER",
+          }),
+        }
+      );
       const newMessageData = await response.json();
       const key = getMessageKey(newMessageData);
       if (!messageKeysRef.current.has(key)) {
@@ -771,10 +853,9 @@ export function Chat({
         // Garantir que a mensagem tenha o ticketId correto (sempre como number)
         const messageWithTicketId = {
           ...newMessageData,
-          ticketId: Number(newMessageData.ticketId || currentTicket!.id)
+          ticketId: Number(newMessageData.ticketId || currentTicket!.id),
         };
-        
-        
+
         setMessages((prev) => [...prev, messageWithTicketId]);
       }
       chatFunctionsRef.current.markAsRead(currentTicket!.id);
@@ -855,7 +936,7 @@ export function Chat({
       // Garantir que a mensagem tenha o ticketId correto (sempre como number)
       const messageWithTicketId = {
         ...newMessageData,
-        ticketId: Number(newMessageData.ticketId || currentTicket!.id)
+        ticketId: Number(newMessageData.ticketId || currentTicket!.id),
       };
       setMessages((prev) => [...prev, messageWithTicketId]);
       // notify other listeners via socket
@@ -969,7 +1050,7 @@ export function Chat({
         // Garantir que a mensagem tenha o ticketId correto (sempre como number)
         const messageWithTicketId = {
           ...newMessageData,
-          ticketId: Number(newMessageData.ticketId || currentTicket!.id)
+          ticketId: Number(newMessageData.ticketId || currentTicket!.id),
         };
         setMessages((prev) => [...prev, messageWithTicketId]);
       }
@@ -1003,17 +1084,20 @@ export function Chat({
     if (!currentTicket) return;
 
     try {
-      const response = await fetchApi(`/api/tickets/${currentTicket.id}/reactions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messageApiId,
-          reaction: emoji,
-          customerPhone: currentTicket.customer.phone,
-        }),
-      });
+      const response = await fetchApi(
+        `/api/tickets/${currentTicket.id}/reactions`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            messageApiId,
+            reaction: emoji,
+            customerPhone: currentTicket.customer.phone,
+          }),
+        }
+      );
 
       // Se a reação foi enviada com sucesso (201), atualizar estado em tempo real
       if (response.status === 201) {
@@ -1113,7 +1197,7 @@ export function Chat({
     const regular: TicketMessage[] = [];
     const reactions: Record<string, TicketMessage[]> = {};
 
-    messages.forEach(message => {
+    messages.forEach((message) => {
       if (message.messageType === MessageType.REACTION && message.reactingTo) {
         if (!reactions[message.reactingTo]) {
           reactions[message.reactingTo] = [];
@@ -1126,15 +1210,15 @@ export function Chat({
 
     return {
       regularMessages: regular,
-      reactionsByMessageId: reactions
+      reactionsByMessageId: reactions,
     };
   }, [messages]);
 
   // Verificar se o atendimento está ativo para mostrar botões de reação
-  const isTicketActive = currentTicket && (
-    currentTicket.status === TicketStatus.IN_PROGRESS || 
-    currentTicket.status === TicketStatus.AI
-  );
+  const isTicketActive =
+    currentTicket &&
+    (currentTicket.status === TicketStatus.IN_PROGRESS ||
+      currentTicket.status === TicketStatus.AI);
 
   if (!currentTicket) {
     return <div>Nenhum ticket selecionado</div>;
@@ -1152,7 +1236,9 @@ export function Chat({
             <Image
               src={
                 currentTicket.customer.profilePicture ||
-                `https://avatar.vercel.sh/${currentTicket.customer.name || "User"}.png`
+                `https://avatar.vercel.sh/${
+                  currentTicket.customer.name || "User"
+                }.png`
               }
               alt={currentTicket.customer.name}
               width={40}
@@ -1170,10 +1256,21 @@ export function Chat({
             </p>
           </div>
         </div>
-        {(ticketGroup ? ticketGroup.tickets.reduce((total, t) => total + getUnreadCount(t.id), 0) : getUnreadCount(currentTicket.id)) > 0 && (
+        {(ticketGroup
+          ? ticketGroup.tickets.reduce(
+              (total, t) => total + getUnreadCount(t.id),
+              0
+            )
+          : getUnreadCount(currentTicket.id)) > 0 && (
           <div className="ml-auto p-4 flex items-center">
             <span className="bg-primary text-white rounded-full px-3 py-1 text-xs font-medium">
-              {(ticketGroup ? ticketGroup.tickets.reduce((total, t) => total + getUnreadCount(t.id), 0) : getUnreadCount(currentTicket.id))} nova(s)
+              {ticketGroup
+                ? ticketGroup.tickets.reduce(
+                    (total, t) => total + getUnreadCount(t.id),
+                    0
+                  )
+                : getUnreadCount(currentTicket.id)}{" "}
+              nova(s)
             </span>
           </div>
         )}
@@ -1219,10 +1316,13 @@ export function Chat({
       </div>
 
       {/* Nível 3: Área de mensagens */}
-      <ScrollArea className="flex-1 p-4 bg-white-warm relative" style={{
-        backgroundImage: `radial-gradient(circle at 1px 1px, rgba(0,0,0,0.07) 1px, transparent 0)`,
-        backgroundSize: '20px 20px'
-      }}>
+      <ScrollArea
+        className="flex-1 p-4 bg-white-warm relative"
+        style={{
+          backgroundImage: `radial-gradient(circle at 1px 1px, rgba(0,0,0,0.07) 1px, transparent 0)`,
+          backgroundSize: "20px 20px",
+        }}
+      >
         {/* Sugestões de IA flutuando (apenas para usuários ENTERPRISE ACTIVE) */}
         {aiSuggestions.length > 0 && hasEnterpriseSuggestions() && (
           <div className="absolute top-4 left-4 right-4 z-50">
@@ -1233,7 +1333,11 @@ export function Chat({
                 <button
                   onClick={() => setSuggestionsExpanded(!suggestionsExpanded)}
                   className="text-gray-400 hover:text-gray-600 transition-colors"
-                  title={suggestionsExpanded ? "Recolher sugestões" : "Expandir sugestões"}
+                  title={
+                    suggestionsExpanded
+                      ? "Recolher sugestões"
+                      : "Expandir sugestões"
+                  }
                 >
                   {suggestionsExpanded ? (
                     <ChevronUp className="h-3 w-3" />
@@ -1254,7 +1358,7 @@ export function Chat({
                   <X className="h-3 w-3" />
                 </button>
               </div>
-              
+
               {suggestionsExpanded ? (
                 // Modo expandido - mostra texto completo em lista vertical
                 <div className="space-y-1">
@@ -1264,16 +1368,18 @@ export function Chat({
                       onClick={() => handleSuggestionClick(suggestion)}
                       className="w-full bg-white-pure text-left px-2 py-1.5 rounded-lg text-xs text-gray-600 border-2 border-transparent hover:bg-gray-50 hover:text-gray-800 transition-colors leading-relaxed flex items-start gap-1.5 bg-clip-padding"
                       style={{
-                        background: 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box'
+                        background:
+                          "linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box",
                       }}
                     >
-                      <Sparkles 
-                        className="h-3 w-3 mt-0.5 flex-shrink-0" 
+                      <Sparkles
+                        className="h-3 w-3 mt-0.5 flex-shrink-0"
                         style={{
-                          background: 'linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981)',
-                          WebkitBackgroundClip: 'text',
-                          WebkitTextFillColor: 'transparent',
-                          backgroundClip: 'text'
+                          background:
+                            "linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981)",
+                          WebkitBackgroundClip: "text",
+                          WebkitTextFillColor: "transparent",
+                          backgroundClip: "text",
                         }}
                       />
                       <span className="flex-1">{suggestion}</span>
@@ -1290,19 +1396,25 @@ export function Chat({
                       className="inline-flex bg-white-pure items-center px-2 py-0.5 rounded-lg text-xs text-gray-500 border-2 border-transparent hover:bg-gray-50 hover:text-gray-700 transition-colors max-w-[240px] gap-1 bg-clip-padding"
                       title={suggestion}
                       style={{
-                        background: 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box'
+                        background:
+                          "linear-gradient(white, white) padding-box, linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981) border-box",
                       }}
                     >
-                      <Sparkles 
-                        className="h-3 w-3 flex-shrink-0" 
+                      <Sparkles
+                        className="h-3 w-3 flex-shrink-0"
                         style={{
-                          background: 'linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981)',
-                          WebkitBackgroundClip: 'text',
-                          WebkitTextFillColor: 'transparent',
-                          backgroundClip: 'text'
+                          background:
+                            "linear-gradient(135deg, #8b5cf6, #06b6d4, #10b981)",
+                          WebkitBackgroundClip: "text",
+                          WebkitTextFillColor: "transparent",
+                          backgroundClip: "text",
                         }}
                       />
-                      <span className="truncate">{suggestion.length > 75 ? suggestion.substring(0, 75) + '...' : suggestion}</span>
+                      <span className="truncate">
+                        {suggestion.length > 75
+                          ? suggestion.substring(0, 75) + "..."
+                          : suggestion}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1337,44 +1449,59 @@ export function Chat({
           <div className="space-y-4">
             {regularMessages.map((message, index) => {
               // Verificar se precisa exibir separador de ticket
-              const currentMessage = message as TicketMessage & { ticketId: number };
-              const previousMessage = index > 0 ? (regularMessages[index - 1] as TicketMessage & { ticketId: number }) : null;
-              
-              
+              const currentMessage = message as TicketMessage & {
+                ticketId: number;
+              };
+              const previousMessage =
+                index > 0
+                  ? (regularMessages[index - 1] as TicketMessage & {
+                      ticketId: number;
+                    })
+                  : null;
+
               // Lógica para separador: NUNCA mostrar se há apenas um ticket
               let showSeparator = false;
-              
+
               // Regra absoluta: se não há ticketGroup OU há apenas 1 ticket, NUNCA mostrar separador
-              if (!ticketGroup || !ticketGroup.tickets || ticketGroup.tickets.length <= 1) {
+              if (
+                !ticketGroup ||
+                !ticketGroup.tickets ||
+                ticketGroup.tickets.length <= 1
+              ) {
                 showSeparator = false;
               } else if (index > 0) {
                 // Só verificar separador se há múltiplos tickets
                 const currentTicketId = currentMessage.ticketId;
                 const previousTicketId = previousMessage?.ticketId;
-                
+
                 // Converter ambos para string para evitar problema de tipos (number vs string)
                 const currentId = String(currentTicketId);
                 const previousId = String(previousTicketId);
-                
-                if (currentTicketId && previousTicketId && currentId !== previousId) {
+
+                if (
+                  currentTicketId &&
+                  previousTicketId &&
+                  currentId !== previousId
+                ) {
                   showSeparator = true;
                 }
               }
-              
+
               return (
                 <React.Fragment key={index}>
                   {showSeparator && (
-                    <TicketSeparator 
-                      ticketId={currentMessage.ticketId} 
-                      createdAt={ticketGroup?.tickets.find(t => t.id === currentMessage.ticketId)?.createdAt || message.createdAt.toString()}
+                    <TicketSeparator
+                      ticketId={currentMessage.ticketId}
+                      createdAt={
+                        ticketGroup?.tickets.find(
+                          (t) => t.id === currentMessage.ticketId
+                        )?.createdAt || message.createdAt.toString()
+                      }
                     />
                   )}
                   {message.messageType === "COMMENT" ? (
                     // Comentário centralizado
-                    <div
-                      ref={scrollRef}
-                      className="flex justify-center"
-                    >
+                    <div ref={scrollRef} className="flex justify-center">
                       <div className="max-w-md mx-auto px-4 py-2 bg-gray-100 rounded-lg border border-gray-200">
                         <p className="text-sm text-gray-600 text-center leading-relaxed">
                           {message.message}
@@ -1389,15 +1516,15 @@ export function Chat({
                     <div
                       ref={scrollRef}
                       className={`flex ${
-                          message.senderType === SenderType.AI ||
-                          message.senderType === SenderType.USER ||
-                          message.senderType === SenderType.OMNIFY
-                            ? "justify-end"
-                            : "justify-start"
-                        } group relative`}
-                        onMouseEnter={() => setHoveredMessageIndex(index)}
-                        onMouseLeave={() => setHoveredMessageIndex(null)}
-                      >
+                        message.senderType === SenderType.AI ||
+                        message.senderType === SenderType.USER ||
+                        message.senderType === SenderType.OMNIFY
+                          ? "justify-end"
+                          : "justify-start"
+                      } group relative`}
+                      onMouseEnter={() => setHoveredMessageIndex(index)}
+                      onMouseLeave={() => setHoveredMessageIndex(null)}
+                    >
                       <div
                         className={`flex items-end gap-2 max-w-[70%] relative ${
                           message.senderType === SenderType.AI ||
@@ -1477,7 +1604,11 @@ export function Chat({
                                   className="rounded-lg w-full h-auto object-cover"
                                 />
                                 {/* Exibir caption se existir */}
-                                {(message as TicketMessage & { guestCaption?: string }).guestCaption && (
+                                {(
+                                  message as TicketMessage & {
+                                    guestCaption?: string;
+                                  }
+                                ).guestCaption && (
                                   <p
                                     className={`text-sm leading-relaxed ${
                                       message.senderType === "AI" ||
@@ -1487,7 +1618,13 @@ export function Chat({
                                         : "text-foreground"
                                     }`}
                                   >
-                                    {(message as TicketMessage & { guestCaption?: string }).guestCaption}
+                                    {
+                                      (
+                                        message as TicketMessage & {
+                                          guestCaption?: string;
+                                        }
+                                      ).guestCaption
+                                    }
                                   </p>
                                 )}
                                 <p
@@ -1537,50 +1674,58 @@ export function Chat({
 
                         {/* Botão de reação - aparece no hover para qualquer mensagem */}
                         {hoveredMessageIndex === index && isTicketActive && (
-                          <div className={`absolute top-1/2 -translate-y-1/2 z-50 ${
-                            message.senderType === SenderType.AI ||
-                            message.senderType === SenderType.USER ||
-                            message.senderType === SenderType.OMNIFY
-                              ? "-left-10" // à esquerda para mensagens do usuário/agente (lado direito da tela)
-                              : "-right-10" // à direita para mensagens do cliente (lado esquerdo da tela)
-                          }`}>
+                          <div
+                            className={`absolute top-1/2 -translate-y-1/2 z-50 ${
+                              message.senderType === SenderType.AI ||
+                              message.senderType === SenderType.USER ||
+                              message.senderType === SenderType.OMNIFY
+                                ? "-left-10" // à esquerda para mensagens do usuário/agente (lado direito da tela)
+                                : "-right-10" // à direita para mensagens do cliente (lado esquerdo da tela)
+                            }`}
+                          >
                             <ReactionButton
-                              messageApiId={(message as TicketMessage & { apiId?: string }).apiId || `temp-${message.id || index}`}
+                              messageApiId={
+                                (message as TicketMessage & { apiId?: string })
+                                  .apiId || `temp-${message.id || index}`
+                              }
                               onReactionSelect={handleSendReaction}
                               isVisible={true}
                             />
                           </div>
                         )}
                       </div>
-                      
                     </div>
-                    
                   )}
-                  
+
                   {/* Exibir reações se existirem - fora da div da mensagem para aparecer embaixo */}
-                  {message.messageType !== "COMMENT" && (() => {
-                    const msg = message as TicketMessage & { apiId?: string };
-                    return msg.apiId && reactionsByMessageId[msg.apiId] && (
-                      <div className={`mt-1 ${
-                        message.senderType === "AI" ||
-                        message.senderType === SenderType.USER ||
-                        message.senderType === "OMNIFY"
-                          ? "flex justify-end"
-                          : "flex justify-start"
-                      }`}>
-                        <MessageReactions 
-                          reactions={reactionsByMessageId[msg.apiId]}
-                        />
-                      </div>
-                    );
-                  })()}
+                  {message.messageType !== "COMMENT" &&
+                    (() => {
+                      const msg = message as TicketMessage & { apiId?: string };
+                      return (
+                        msg.apiId &&
+                        reactionsByMessageId[msg.apiId] && (
+                          <div
+                            className={`mt-1 ${
+                              message.senderType === "AI" ||
+                              message.senderType === SenderType.USER ||
+                              message.senderType === "OMNIFY"
+                                ? "flex justify-end"
+                                : "flex justify-start"
+                            }`}
+                          >
+                            <MessageReactions
+                              reactions={reactionsByMessageId[msg.apiId]}
+                            />
+                          </div>
+                        )
+                      );
+                    })()}
                 </React.Fragment>
               );
             })}
           </div>
         )}
       </ScrollArea>
-
 
       {/* Nível 1: Footer */}
       <div className="min-h-[73px] border-t border-white-warm bg-white-pure shadow-white-soft flex items-center justify-center">
@@ -1654,6 +1799,12 @@ export function Chat({
                     Equipe: {teamData?.name || `ID: ${currentTicket.areaId}`}
                   </span>
                 )}
+              </p>
+            </div>
+          ) : currentTicket.status === TicketStatus.CLOSED ? (
+            <div className="flex w-full items-center justify-center gap-6">
+              <p className="text-muted-foreground font-medium flex justify-center items-center">
+                Para atender o cliente, clique no botão &quot;Abrir Atendimento&quot;
               </p>
             </div>
           ) : currentTicket.status === TicketStatus.IN_PROGRESS &&

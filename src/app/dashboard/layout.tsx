@@ -15,17 +15,25 @@ export default function DashboardLayout({
 }) {
   const { subscription, setIsOpenBanner, isOpenBanner } = useBilling();
   const today = new Date();
-  const trialEnd = new Date(
-    new Date(subscription?.trialEnd || 0).setHours(
-      new Date(subscription?.trialEnd || 0).getHours() - 3
+  const currentPeriodEnd = new Date(
+    new Date(subscription?.currentPeriodEnd || 0).setHours(
+      new Date(subscription?.currentPeriodEnd || 0).getHours() - 3
     )
   );
+  const currentTickets = subscription?.usageTrackings.find(
+    (tracking) => tracking.feature === "TICKETS"
+  )?.currentUsage;
 
-  const daysLeft = Math.ceil((trialEnd.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const daysLeft = Math.ceil(
+    (currentPeriodEnd.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+  );
+
+  const is80PercentAndPlanFree =
+    currentTickets && currentTickets >= 80 && subscription?.planType === "FREE";
 
   return (
     <>
-      {false && (
+      {is80PercentAndPlanFree && (
         <div className="border-b border-brand-purple ml-1 flex justify-center items-center relative h-12 text-center">
           <>
             <span
@@ -45,22 +53,19 @@ export default function DashboardLayout({
               />
               <div>
                 <span className="text-sm">
-                  Faltam {daysLeft} dias para
-                  acabar seu teste gratuito.
+                  Faltam {daysLeft} dias para acabar seu teste gratuito.
                 </span>
                 <Button size="sm" variant="link" className="">
-                  <Link href="/pricing">
-                  Escolher planos
-                  </Link>
+                  <Link href="/pricing">Escolher planos</Link>
                 </Button>
               </div>
             </div>
           </>
         </div>
       )}
-      <div className={`flex ${false ? "h-[calc(100vh-50px)]" : "h-screen"}`}>
+      <div className={`fixed inset-0 flex overflow-hidden`}>
         <AppSidebar />
-        <main className="flex-1">{children}</main>
+        <main className="flex-1 min-h-0 overflow-auto">{children}</main>
       </div>
     </>
   );

@@ -1,3 +1,5 @@
+import { Subscription } from "./billing";
+
 export interface Company {
   id: number;
   name: string;
@@ -7,6 +9,7 @@ export interface Company {
   city: string;
   state: string;
   phone: string;
+  subscription?: Subscription;
   createdAt?: string;
   updatedAt?: string;
   deletedAt?: string;
