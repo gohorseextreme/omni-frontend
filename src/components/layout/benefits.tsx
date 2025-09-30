@@ -10,21 +10,21 @@ interface BenefitsProps {
 const benefitList: BenefitsProps[] = [
   {
     icon: "Blocks",
-    title: "Respostas mais rápidas e eficazes",
+    title: "Respostas mais ágeis e eficazes",
     description:
       "A IA sugere mensagens personalizadas que ajudam sua equipe a ganhar tempo sem perder a humanização.",
   },
   {
     icon: "LineChart",
-    title: "O que importa primeiro",
+    title: "Seu cliente em primeiro lugar",
     description:
-      "Concentre-se nos atendimentos mais urgentes com a classificação automática de prioridade feita pela IA.",
+      "Concentre sua equipe nos atendimentos mais críticos com a classificação automática de prioridade feita pela Inteligência Artificial.",
   },
   {
     icon: "Wallet",
-    title: "Conversa longa em segundos",
+    title: "Resumo de conversas e histórico unificado",
     description:
-      "Transforme interações complexas em resumos claros e objetivos para atender com mais agilidade.",
+      "Tenha disponível resumos claros dos atendimentos e histórico completo dos clientes",
   },
   {
     icon: "Sparkle",
@@ -36,7 +36,10 @@ const benefitList: BenefitsProps[] = [
 
 export const BenefitsSection = () => {
   return (
-    <section id="benefits" className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32">
+    <section
+      id="benefits"
+      className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32"
+    >
       <div className="max-w-7xl mx-auto">
         <div className="grid lg:grid-cols-2 place-items-center gap-8 lg:gap-24">
           <div className="text-center lg:text-left">
@@ -45,12 +48,12 @@ export const BenefitsSection = () => {
             </h2>
 
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
-              IA que potencializa seu atendimento
+              O que você, sua equipe e seu cliente precisa
             </h2>
             <p className="text-base sm:text-lg md:text-xl text-muted-foreground mb-8">
-              Nossa plataforma atua como copiloto da sua equipe: sugere mensagens,
-              resume conversas e organiza prioridades para que seus atendentes
-              trabalhem mais rápido e melhor.
+              Nossa plataforma atua como copiloto da sua equipe: sugere
+              mensagens, resume conversas e organiza prioridades para que seus
+              atendentes trabalhem mais rápido e melhor.
             </p>
           </div>
 
@@ -73,7 +76,9 @@ export const BenefitsSection = () => {
                     </span>
                   </div>
 
-                  <CardTitle className="text-base sm:text-lg">{title}</CardTitle>
+                  <CardTitle className="text-base sm:text-lg">
+                    {title}
+                  </CardTitle>
                 </CardHeader>
 
                 <CardContent className="text-muted-foreground text-sm sm:text-base">
