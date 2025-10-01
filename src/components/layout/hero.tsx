@@ -12,32 +12,37 @@ export const HeroSection = () => {
         <div className="text-center space-y-6 sm:space-y-8">
           <div className="max-w-screen-md mx-auto text-center text-3xl sm:text-4xl md:text-6xl font-bold">
             <h1>
-              Experiência de
               <span className="text-transparent px-2 bg-gradient-to-r from-[#D247BF] to-primary bg-clip-text">
-                atendimento
+                Atendimento
               </span>
-              eficiente
+              eficiente que impulsiona a equipe
             </h1>
           </div>
 
           <p className="max-w-screen-sm mx-auto text-base sm:text-lg md:text-xl text-muted-foreground px-4">
-            {`Centralize todos os canais de atendimento em uma única plataforma e aumente a eficiência da sua equipe com IA.`}
+            {`Melhore a experiência do cliente, acompanhe métricas em tempo real e tome decisões estratégicas com IA`}
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 sm:gap-0 sm:space-x-4 items-center justify-center px-4">
-            <Button className="w-full sm:w-auto min-w-[200px] font-bold group/arrow">
-              <Link href="#pricing" className="flex items-center">
-                Conhecer planos
-                <ArrowRight className="size-5 ml-2 group-hover/arrow:translate-x-1 transition-transform" />
-              </Link>
-            </Button>
-
+            <div className="w-full flex justify-center items-center sm:w-auto min-w-[200px] h-10 p-[2px] bg-gradient-to-r from-[#E97939] to-[#8A39DB] rounded-md">
+              <Button
+                variant="outline"
+                className="w-[98%] h-[95%] font-bold group/arrow bg-background border-0 rounded-sm"
+              >
+                <Link href="#pricing" className="flex items-center">
+                  Conhecer planos
+                </Link>
+              </Button>
+            </div>
             <Button
               asChild
-              variant="secondary"
-              className="w-full sm:w-auto min-w-[200px] font-bold text-white"
+              variant="default"
+              className="w-full bg-black sm:w-auto min-w-[200px] h-10 font-bold text-white"
             >
-              <Link href="/sign-in">Já tenho uma conta</Link>
+              <Link href="/sign-in">
+                Já tenho uma conta{" "}
+                <ArrowRight className="size-5 ml-2 group-hover/arrow:translate-x-1 transition-transform" />
+              </Link>
             </Button>
           </div>
         </div>
